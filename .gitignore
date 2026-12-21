@@ -1,0 +1,12 @@
+node_modules
+dist
+.firebase
+*.log
+firebase-debug.*
+database-debug.log
+ui-debug.log
+.env.local
+# Real photos of youth members: never commit
+public/private-photos/*
+!public/private-photos/README.md
+*.tsbuildinfo

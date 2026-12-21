@@ -1,0 +1,57 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('meta/hostUid').val() === auth.uid) || data.child('meta/hostUid').val() === auth.uid)",
+
+        "meta": {
+          ".validate": "newData.hasChildren(['hostUid', 'createdAt', 'seed', 'timerFactor'])"
+        },
+
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('meta').exists()",
+            ".validate": "newData.hasChildren(['name', 'joinedAt', 'connected'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "connected": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "subs": {
+          "$roundId": {
+            "$teamId": {
+              ".write": "auth != null && root.child('rooms').child($code).child('holders').child($teamId).val() === auth.uid && root.child('rooms').child($code).child('state/phase').val() === 'playing' && root.child('rooms').child($code).child('state/roundId').val() === $roundId",
+              ".validate": "newData.child('by').val() === auth.uid && newData.child('at').isNumber()",
+              "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+              "progress": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+              "detail": { ".validate": "newData.isString() && newData.val().length <= 100" },
+              "done": { ".validate": "newData.isBoolean()" },
+              "by": { ".validate": true },
+              "at": { ".validate": true },
+              "$other": { ".validate": false }
+            }
+          }
+        },
+
+        "passReq": {
+          "$teamId": {
+            ".write": "auth != null && root.child('rooms').child($code).child('assign').child(auth.uid).val() === $teamId",
+            ".validate": "newData.child('from').val() === auth.uid && newData.child('at').isNumber()"
+          }
+        },
+
+        "final": {
+          "$teamId": {
+            ".write": "auth != null && !data.exists() && root.child('rooms').child($code).child('assign').child(auth.uid).val() === $teamId && root.child('rooms').child($code).child('state/phase').val() === 'final'",
+            ".validate": "newData.child('by').val() === auth.uid && newData.child('at').isNumber()"
+          }
+        }
+      }
+    }
+  }
+}
