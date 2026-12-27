@@ -12,7 +12,7 @@ import type { PlannedRound } from '../plan';
 import { serverNow } from '../timer';
 import { applyUpdates } from './api';
 import {
-  activeTeamIds, allTeamsDone, buildAssignLateJoiners, buildEndGame, buildPass, buildReporterFailover,
+  activeTeamIds, allTeamsDone, buildAssignLateJoiners, buildEndGame, buildPass, buildReplayAfterEnd, buildReporterFailover,
   buildTeamAuto, teamRoundDone,
 } from './logic';
 import type { Room } from './types';
@@ -53,6 +53,10 @@ export function useHostEngine(db: Database, code: string | null, room: Room | nu
         await applyUpdates(db, code, buildAssignLateJoiners(r));
         // 3. Everyone-plays rounds: the scoring phone went offline -> pick another
         await applyUpdates(db, code, buildReporterFailover(r, plan));
+        // After the end: a leader tapped "Play again" on a stop (from the trail on their phone).
+        if (r.state.phase === 'end' && Date.now() >= holdUntil) {
+          await applyUpdates(db, code, buildReplayAfterEnd(r, plan));
+        }
         if (r.state.phase !== 'game') { sawUnfinished.current = false; return; }
         if (Date.now() < holdUntil) return;
 

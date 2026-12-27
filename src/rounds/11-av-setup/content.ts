@@ -124,7 +124,7 @@ export const content = {
   instructions: 'Your team shares one pretend computer. Get the Lord\'s Table meeting ready before worship starts. Nobody should be making noise!',
 
   // ---- timing
-  introMs: 15_000,         // intro card ("turn your sound up!") before the computer turns on
+  introMs: 15_000,         // intro card ("turn your sound up!") before the computer turns on; sooner once every online teammate taps I'm ready
   playMs: 180_000,         // 3 minutes (only when the round is timed)
   doneHoldMs,              // all six must stay true this long (set at the top of this file)
   baitLeaveMs: 3_000,      // leaving the Youth Group meeting takes this long
@@ -574,6 +574,7 @@ export const content = {
     ready: "I'm ready!",
     readyDone: '✓ Ready!',
     startsIn: 'Computer turns on in',
+    skipNote: 'Everyone ready = it turns on right away ({n}/{total} ready)',
     sharedNote: 'Your whole team shares ONE computer. Anyone can tap anything.',
     worshipIn: 'Worship starts in',
     worshipStarted: 'Worship started!',

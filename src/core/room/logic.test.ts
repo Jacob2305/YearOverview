@@ -7,7 +7,7 @@ import {
   buildTeamNext, leaderStarted, stepKey, stopStatus, teamDone, teamLeader, teamTaps, timeLeftMs,
   buildAddTeam, buildBackToTrail, buildDeleteTeam, buildEndGame, buildKickPlayer, buildMarkDone, buildMarkOffline,
   buildRenamePlayer, buildRenameTeam, buildReopenGame, buildResetToLobby, buildSendToStop, buildSetAdjust,
-  buildSetRoundScore, buildSetTimerFactor, buildStartStopNow, nextAttempt, playerStatus, countedSubs, replayKey,
+  buildSetRoundScore, buildSetTimerFactor, buildStartStopNow, nextAttempt, playerStatus, countedSubs, replayKey, buildReplayAfterEnd,
 } from './logic';
 import { teamTotals } from '../scoring';
 import { normalizeRoom, type Room } from './types';
@@ -615,5 +615,22 @@ describe('play a done stop again', () => {
     expect(marked.teamState.t1).toMatchObject({ phase: 'trail', roundIndex: 1 });
     expect(marked.subs[id0].t1.score).toBe(10);
     expect(marked.kept.t1?.[id0]).toBeUndefined();
+  });
+
+  it('after the end, a leader replaying a stop reopens the game; it ends again when everyone is done', () => {
+    let room = started();
+    for (const t of ['t1', 't2']) while (room.teamState[t].phase !== 'done') room = apply(room, buildTeamNext(room, plan, t, 1000));
+    room = apply(room, buildEndGame());
+    expect(buildReplayAfterEnd(room, plan)).toBeNull(); // nobody asked
+    room = apply(room, { 'go/b': replayKey(room, 't1', id0) });
+    expect(buildReplayAfterEnd(room, plan)).toBeNull(); // b is not the leader
+    room = apply(room, { 'go/a': replayKey(room, 't1', id0) });
+    room = apply(room, buildReplayAfterEnd(room, plan));
+    expect(room.state.phase).toBe('game');
+    expect(room.teamState.t1).toMatchObject({ phase: 'intro', roundIndex: 0, returnTo: plan.length });
+    expect(room.teamState.t2.phase).toBe('done');
+    expect(allTeamsDone(room)).toBe(false);
+    for (let k = 0; k < 3; k++) room = apply(room, buildTeamNext(room, plan, 't1', 0));
+    expect(allTeamsDone(room)).toBe(true);
   });
 });

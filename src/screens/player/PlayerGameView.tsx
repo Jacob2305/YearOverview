@@ -63,6 +63,8 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
     : undefined;
   const readyFor = room.ready[uid];
   const [loadFailed, setLoadFailed] = useState(false);
+  const [showTrail, setShowTrail] = useState(false); // end screen: looking at the trail to replay a stop
+  useEffect(() => { if (global !== 'end') setShowTrail(false); }, [global]);
   useEffect(() => {
     if (!nextRound || readyFor === nextRound.slot.id) return;
     let cancelled = false;
@@ -153,6 +155,21 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
         }
       />
     );
+  } else if (global === 'end' && showTrail && teamId) {
+    // Back on the trail after the end: look at the stops, the leader can play one again.
+    body = (
+      <PhoneTrack
+        plan={plan} ts={ts} team={team} recap={recap} replay={replay}
+        header={
+          <div className="card" style={{ display: 'grid', gap: 8 }}>
+            <strong style={{ fontSize: 20 }}>🗺️ Your team's 2026 trail</strong>
+            <span>{isLeader ? 'Tap a stop to play it again.' : `Tap a stop to look at it. 👑 ${leaderName ?? 'Your leader'} can start a replay.`}</span>
+            {leaderLine}
+          </div>
+        }
+      />
+    );
+    action = <button className="secondary big" onClick={() => setShowTrail(false)}>🏆 Back to the final scores</button>;
   } else if (global === 'end') {
     body = (
       <div className="phone-col" style={{ padding: 12, display: 'grid', gap: 14 }}>
@@ -165,6 +182,7 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
         )}
         <FinalScores room={room} plan={plan} highlight={teamId} />
         <OverviewRecap room={room} plan={plan} />
+        {teamId && <button className="big" onClick={() => setShowTrail(true)}>🗺️ Back to roadmap - replay games</button>}
         <button className="secondary" onClick={onLeave} style={{ marginBottom: 8 }}>Leave game</button>
       </div>
     );

@@ -282,6 +282,20 @@ export function replayRequest(room: Room, plan: PlannedRound[], teamId: string):
   return i >= 0 && stopStatus(ts, i) === 'done' ? i : null;
 }
 
+/**
+ * After the end (final scores + overview), a team's leader asked to play a stop
+ * again from the trail: reopen the game and start that replay. The game ends
+ * again by itself once every team is done.
+ */
+export function buildReplayAfterEnd(room: Room, plan: PlannedRound[]): Updates | null {
+  if (room.state.phase !== 'end' || room.state.paused) return null;
+  for (const t of activeTeamIds(room)) {
+    const i = replayRequest(room, plan, t);
+    if (i != null) return { 'state/phase': 'game', ...buildStartReplay(room, plan, t, i) };
+  }
+  return null;
+}
+
 /** Start the replay: intro of stop `index`, then back to where the team was on the trail. */
 export function buildStartReplay(room: Room, plan: PlannedRound[], teamId: string, index: number): Updates {
   const ts = room.teamState[teamId];

@@ -28,6 +28,10 @@ import { TypeBox, typeCss } from './screens/TypeBox';
 import { RemoteCursor, Viewer } from './screens/Viewer';
 import { ZoomSignIn, zoomAppCss } from './screens/ZoomApp';
 
+/** Shared keys for skipping the intro (letters, digits, - and _ only). */
+const GO_KEY = 'go';
+const readyKeyOf = (id: string) => `ready-${id.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+
 const allCss = css + desktopCss + filesCss + taskbarCss + browserCss + meetingCss + zoomAppCss + typeCss;
 // Teammates' mouse pointers get a steady colour from their id.
 const CURSOR_COLORS = ['#e5484d', '#0e72ed', '#0e9f6e', '#d6409f', '#f06418', '#7b61ff'];
@@ -88,6 +92,15 @@ export function Game(props: RoundProps<AvContent> & { lab?: LabHooks }) {
   }, [givenNet]);
   const isReporter = givenNet ? net.isReporter : true;
 
+  // ---- skipping the intro: when every online teammate taps "I'm ready", the first phone
+  // to see it writes `go` (round time) and the computer turns on for everyone at once ----
+  const [shared, setShared] = useState<Record<string, unknown>>({});
+  useEffect(() => net.onShared(net.me.teamId, setShared), [net]);
+  const goAt = typeof shared[GO_KEY] === 'number' ? (shared[GO_KEY] as number) : null;
+  const introMs = goAt != null ? Math.max(0, Math.min(tl.introMs, goAt)) : tl.introMs;
+  const introRef = useRef(introMs);
+  introRef.current = introMs;
+
   // ---- the shared computer ----
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [sync, setSync] = useState<PcSync | null>(null);
@@ -97,14 +110,14 @@ export function Game(props: RoundProps<AvContent> & { lab?: LabHooks }) {
     const s = createPcSync({
       net, content: c, seed,
       teamSize: () => labRef.current?.teamSize ?? Math.max(1, net.teammates.length),
-      clock: () => net.roundElapsedMs() - tl.introMs,
+      clock: () => net.roundElapsedMs() - introRef.current,
       onChange: bump,
     });
     s.ensure();
     setSync(s);
-    labRef.current?.onApi?.({ act: (m) => s.act(m), view: () => s.view(net.roundElapsedMs() - tl.introMs) });
+    labRef.current?.onApi?.({ act: (m) => s.act(m), view: () => s.view(net.roundElapsedMs() - introRef.current) });
     return () => s.dispose();
-  }, [net, c, seed, tl.introMs]);
+  }, [net, c, seed]);
 
   // Re-render 5 times a second (clock, arrivals, sound levels).
   const [elapsed, setElapsed] = useState(() => net.roundElapsedMs());
@@ -112,7 +125,7 @@ export function Game(props: RoundProps<AvContent> & { lab?: LabHooks }) {
     const id = setInterval(() => setElapsed(net.roundElapsedMs()), 200);
     return () => clearInterval(id);
   }, [net]);
-  const now = elapsed - tl.introMs; // play time
+  const now = elapsed - introMs; // play time
   // Once this phone has seen "done", it stays done (the finish time never changes).
   const doneAt = useRef<PC | null>(null);
   const live = sync?.view(now) ?? null;
@@ -156,6 +169,15 @@ export function Game(props: RoundProps<AvContent> & { lab?: LabHooks }) {
     return () => { s.dispose(); sound.current = null; };
   }, [c]);
   const [ready, setReady] = useState(false);
+  // Everyone online tapped "I'm ready" during the intro: start now (only the first write counts).
+  const online = net.teammates.filter((m) => m.connected);
+  const readyNow = { ready: online.filter((m) => shared[readyKeyOf(m.id)] || (m.id === net.me.id && ready)).length, total: online.length };
+  const askedGo = useRef(false);
+  useEffect(() => {
+    if (goAt != null || askedGo.current || elapsed >= tl.introMs || readyNow.total === 0 || readyNow.ready < readyNow.total) return;
+    askedGo.current = true;
+    net.setOnce(GO_KEY, net.roundElapsedMs()).catch(() => { askedGo.current = false; });
+  });
   const [localMute, setLocalMute] = useState(false);
   const unlock = () => sound.current?.unlock();
   const want = useMemo(() => {
@@ -241,7 +263,7 @@ export function Game(props: RoundProps<AvContent> & { lab?: LabHooks }) {
           {localMute || muted ? t.mute : t.unmute}
         </button>
       </div>
-      {phase === 'intro' && <Intro c={c} leftMs={-now} ready={ready} onReady={() => { unlock(); setReady(true); }} />}
+      {phase === 'intro' && <Intro c={c} leftMs={-now} ready={ready} readyCount={readyNow} onReady={() => { unlock(); setReady(true); net.setOnce(readyKeyOf(net.me.id), true).catch(() => {}); }} />}
       {phase !== 'intro' && pc && r && (
         <>
           <Boxes c={c} done={phase === 'done' ? (Object.fromEntries(REQ_IDS.map((id) => [id, true])) as Record<ReqId, boolean>) : r} revealed={pc.revealed} />

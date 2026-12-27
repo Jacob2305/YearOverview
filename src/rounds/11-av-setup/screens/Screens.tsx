@@ -9,7 +9,7 @@ import type { PC } from '../logic/types';
 import { PC_KEY } from '../sync';
 import { Blast } from './parts';
 
-export function Intro({ c, leftMs, ready, onReady }: { c: AvContent; leftMs: number; ready: boolean; onReady: () => void }) {
+export function Intro({ c, leftMs, ready, readyCount, onReady }: { c: AvContent; leftMs: number; ready: boolean; readyCount: { ready: number; total: number }; onReady: () => void }) {
   const t = c.text;
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 12, display: 'flex' }}>
@@ -23,6 +23,7 @@ export function Intro({ c, leftMs, ready, onReady }: { c: AvContent; leftMs: num
       <button onClick={onReady} disabled={ready} style={{ fontSize: 22, padding: '12px 28px', background: ready ? '#b8f5c9' : undefined }}>
         {ready ? t.readyDone : t.ready}
       </button>
+      <div style={{ fontSize: 16 }}>{t.skipNote.replace('{n}', String(readyCount.ready)).replace('{total}', String(readyCount.total))}</div>
       <div style={{ fontWeight: 900, fontSize: 18 }}>{t.startsIn} {Math.max(0, Math.ceil(leftMs / 1000))}…</div>
       </div>
     </div>

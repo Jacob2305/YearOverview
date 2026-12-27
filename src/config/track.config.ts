@@ -46,7 +46,7 @@ export const trackConfig = {
     'new-faces': 'Side stop: who joined YG in February?',
     'babies': 'Side stop: name the two babies who joined us this year.',
     'newcomers': 'Side stop: look up the verses and name 4 more newcomers.',
-    'secret-angel': '',
+    'secret-angel': 'No time to actually make a game lol',
     'new-goer': 'Someone thought it was a good idea to leave CBM! :(',
   } as Record<string, string>,
 
