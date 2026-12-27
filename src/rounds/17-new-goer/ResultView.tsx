@@ -1,17 +1,14 @@
-// Results screen (host and phones): the photo, "No points, just for funzies",
-// and how many on each team answered. Sizes are in em, so a bigger screen
+// Results screen (host and phones): "No points, just for funzies" and how many
+// on each team answered. No photo here: everyone just saw it (owner: showing it
+// again, bigger, was awkward). Sizes are in em, so a bigger screen
 // font (e.g. on the host TV) makes everything bigger.
 import type { TeamRoundResult } from '../types';
 import type { NewGoerContent } from './content';
-import { Photo } from './parts';
 
 export function ResultView({ content: c, results }: { content: NewGoerContent; seed: string; results?: TeamRoundResult[] }) {
   const rows = (results ?? []).map((r) => ({ r, res: r.latest ?? r.best })).filter((x) => x.res);
   return (
     <div style={{ display: 'grid', gap: '0.6em', width: '100%', maxWidth: '36em', margin: '0 auto' }}>
-      <div style={{ width: 'min(100%, 10em)', margin: '0 auto' }}>
-        <Photo src={c.photo} alt={c.photoAlt} aspect={c.photoAspect} soon={c.text.photoSoon} />
-      </div>
       <strong style={{ textAlign: 'center', fontSize: '1.15em' }}>{c.text.justForFun}</strong>
       {rows.map(({ r, res }) => (
         <div key={r.teamId} style={{ display: 'flex', gap: '0.5em', alignItems: 'baseline', flexWrap: 'wrap',

@@ -20,7 +20,7 @@ answered (or told), Yes/No, Done. So a reload resumes on the same screen. The ro
 tapped Done (offline players who never started don't count, and an offline player who started doesn't hold the team
 up), or when the host ends it (result so far). Result: score 0, detail "3/4 answered". Host card note: "2/4 done".
 
-Results screen: the photo, "No points, just for funzies 🤡", and each team's "N/M answered".
+Results screen: "No points, just for funzies 🤡" and each team's "N/M answered" (no photo: everyone just saw it).
 
 Files: `content.ts` (all text, answers, photo, timings), `logic.ts` (matching, records, who is done, result; tested in
 `logic.test.ts`), `Game.tsx`, `ResultView.tsx`, `parts.tsx` (photo with placeholder, waiting line, CSS),
