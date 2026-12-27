@@ -1,7 +1,16 @@
 // Shape of a room in the Realtime Database: rooms/{code}/...
 import type { Assignments, TeamInfo, Turns } from '../teams';
+import type { RoundResult } from '../../rounds/types';
 
-export type Phase = 'lobby' | 'intro' | 'playing' | 'results' | 'final' | 'end';
+/** The whole room: lobby, then every team plays at its own pace, then the end (scores + Year Overview). */
+export type Phase = 'lobby' | 'game' | 'end';
+
+/**
+ * One team's step. `trail`: on the main menu at its next stop (the leader
+ * starts it); then that round's intro / playing / results; `done` after the
+ * last round (waiting for the other teams).
+ */
+export type TeamPhase = 'trail' | 'intro' | 'playing' | 'results' | 'done';
 
 export interface RoomMeta {
   hostUid: string;
@@ -10,17 +19,29 @@ export interface RoomMeta {
   timerFactor: number; // 1 normally, smaller in /dev/simulate
 }
 
+/** Room-wide state. Each team's own progress is in TeamState. */
 export interface RoomState {
   phase: Phase;
-  roundIndex: number;           // index into getPlan()
-  roundId: string | null;
-  attempt: number;              // goes up on "replay round"
-  endsAt: number | null;        // server time when the phase ends
-  pausedLeftMs: number | null;  // set while paused
-  durationMs: number;           // full length of the current phase (incl. +30s)
-  skipped: boolean;             // current round was skipped by the host
-  autoAdvance: boolean;         // move to the next phase when the timer ends
+  autoAdvance: boolean;  // teams move on by themselves (all tapped / time up)
+  soundOff?: boolean;    // host pressed "Stop all sound" (rounds get muted=true)
+  paused?: boolean;      // host pressed "Pause all": every timer and every automatic move waits
 }
+
+/** Where one team is: rooms/{code}/teamState/{teamId}. */
+export interface TeamState {
+  phase: TeamPhase;
+  roundIndex: number;           // index into getPlan() (the stop the team is at; plan length when done)
+  roundId: string | null;       // null when done
+  attempt: number;              // goes up on "replay round"
+  endsAt: number | null;        // server time when the timer ends (null = no timer)
+  pausedLeftMs: number | null;  // set while paused
+  durationMs: number;           // full length of the timer (incl. +30s)
+  skipped: boolean;             // this round was skipped by the host
+  returnTo?: number | null;     // replaying a stop it already did: where the team goes back to afterwards (its real next stop; plan length = done)
+}
+
+/** Anything with a countdown (a TeamState). */
+export interface Timed { endsAt: number | null; pausedLeftMs: number | null }
 
 export interface PlayerEntry {
   name: string;
@@ -35,6 +56,7 @@ export interface Submission {
   progress?: number;
   score?: number;
   detail?: string;
+  note?: string;   // short live line for the host, e.g. "3/4 alive"
   done?: boolean;
 }
 
@@ -50,7 +72,19 @@ export interface Room {
   passReq: Record<string, { from: string; at: number }>;
   subs: Record<string, Record<string, Submission>>; // roundId -> teamId -> submission
   adjust: Record<string, number>;              // teamId -> manual points
-  final: Record<string, { by: string; at: number }>; // teamId -> solved
+  leaders: Record<string, string>;             // teamId -> uid the host made team leader (host-only)
+  ready: Record<string, string>;               // uid -> id of the round their phone has downloaded
+  stats: Record<string, Record<string, SavedStats>>; // roundId -> teamId -> latest/best (kept on Replay)
+  teamState: Record<string, TeamState>;        // teamId -> where the team is
+  go: Record<string, string>;                  // uid -> step key they tapped (trail start / I'm ready / Continue)
+  attempts: Record<string, Record<string, number>>; // teamId -> roundId -> last attempt started (so a stop played again gets clean multiplayer data)
+  kept: Record<string, Record<string, Submission>>; // teamId -> roundId -> the score from before a replay (the better one counts; host-only)
+}
+
+/** A team's saved results for one round. Replay does not clear these. */
+export interface SavedStats {
+  latest?: RoundResult;
+  best?: RoundResult; // highest score so far (ties: the newer one)
 }
 
 /** Fill in missing branches (Firebase drops empty objects). */
@@ -59,7 +93,7 @@ export function normalizeRoom(raw: any): Room | null {
   return {
     meta: raw.meta,
     state: raw.state,
-    players: raw.players ?? {},
+    players: namedOnly(raw.players),
     teams: raw.teams ?? {},
     assign: raw.assign ?? {},
     holders: raw.holders ?? {},
@@ -68,6 +102,17 @@ export function normalizeRoom(raw: any): Room | null {
     passReq: raw.passReq ?? {},
     subs: raw.subs ?? {},
     adjust: raw.adjust ?? {},
-    final: raw.final ?? {},
+    leaders: raw.leaders ?? {},
+    ready: raw.ready ?? {},
+    stats: raw.stats ?? {},
+    teamState: raw.teamState ?? {},
+    go: raw.go ?? {},
+    attempts: raw.attempts ?? {},
+    kept: raw.kept ?? {},
   };
+}
+
+/** Players without a name are leftovers (e.g. a removed phone marking itself offline): ignore them. */
+function namedOnly(players: Record<string, PlayerEntry> | undefined): Record<string, PlayerEntry> {
+  return Object.fromEntries(Object.entries(players ?? {}).filter(([, p]) => typeof p?.name === 'string'));
 }

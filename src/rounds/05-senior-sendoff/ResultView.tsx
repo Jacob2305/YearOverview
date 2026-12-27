@@ -1,69 +1,68 @@
 import type { CSSProperties } from 'react';
+import type { TeamRoundResult } from '../types';
 import type { SeniorSendoffContent } from './content';
 
-// Hide anything still marked "TODO:" so the host screen looks clean.
-const isFilled = (s: string | undefined) => !!s && !s.trim().toUpperCase().startsWith('TODO');
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
 
-/** Host screen during results: celebrate the seniors and show the META words. */
-export function ResultView({ content }: { content: SeniorSendoffContent }) {
+/** Results (host and phones): the seniors, the words, the colleges and how every team did.
+ *  Text grows with the space it gets: 16px on a phone, up to 30px on a TV. */
+export function ResultView({ content: c, results }: { content: SeniorSendoffContent; seed: string; results?: TeamRoundResult[] }) {
+  const seniors = [...c.part1.answers, ...c.part3.answers].map((a) => a.name);
+  const rows = (results ?? []).filter((r) => r.latest).sort((a, b) => (b.latest?.score ?? 0) - (a.latest?.score ?? 0));
   return (
-    <div style={styles.wrap}>
-      <h2 style={{ textAlign: 'center' }}>{content.resultTitle}</h2>
-
-      <div style={styles.names}>
-        {content.seniors.map((s) => (
-          <div key={s.name} className="card" style={styles.nameCard}>
-            <div style={{ fontSize: 36 }}>🎓</div>
-            <div style={styles.name}>
-              <span style={styles.initial}>{s.name[0]}</span>
-              {s.name.slice(1)}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {content.alsoCelebrating.length > 0 && (
-        <div className="card" style={styles.also}>
-          <div style={styles.alsoNames}>
-            {content.alsoCelebrating.map((n) => (
-              <span key={n} style={styles.alsoName}>
-                🎓 {n}
-              </span>
-            ))}
-          </div>
-          {isFilled(content.alsoCelebratingMessage) && <div style={{ marginTop: 8 }}>{content.alsoCelebratingMessage}</div>}
-        </div>
-      )}
-
-      <div style={{ textAlign: 'center' }}>
-        <b>{content.wordsLabel}</b>
-        <div style={styles.words}>
-          {content.acceptedWords.map((w) => (
-            <span key={w} style={styles.word}>
-              {w.toUpperCase()}
-            </span>
+    <div style={{ containerType: 'inline-size' }}>
+      <div style={s.wrap}>
+        <h2 style={{ textAlign: 'center', margin: 0, fontSize: '1.4em' }}>{c.resultTitle}</h2>
+        <div style={s.names}>
+          {seniors.map((n) => (
+            <span key={n} style={s.name}>🎓 <span style={s.initial}>{n[0]}</span>{n.slice(1)}</span>
           ))}
         </div>
+        <div style={{ textAlign: 'center' }}>
+          <b>{c.wordsLabel}</b>{' '}
+          {c.part2.words.map((w) => <span key={w} style={s.word}>{w}</span>)}
+        </div>
+        <div style={s.box}>
+          <b>{c.collegesLabel}</b>
+          <div style={s.colleges}>
+            {c.maze.seniors.map((x) => <div key={x.name}>🏛️ <b>{x.name}</b> → {x.college}</div>)}
+          </div>
+        </div>
+        {rows.map((r, i) => {
+          const st = r.latest?.stats ?? {};
+          return (
+            <div key={r.teamId} style={{ ...s.row, borderLeftColor: r.color }}>
+              <span style={s.rank}>{i + 1}</span>
+              <div style={{ minWidth: 0 }}>
+                <div style={s.team}><span style={{ color: r.color }}>{r.symbol}</span> {r.name}</div>
+                <div style={s.small}>
+                  <span style={s.nowrap}>🎓 {st.delivered ?? 0}/{c.maze.seniors.length}</span> · <span style={s.nowrap}>⏱ {clock(st.secs ?? 0)}</span>
+                </div>
+              </div>
+              <div style={s.score}>{r.latest?.score ?? 0} pts</div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-const styles: Record<string, CSSProperties> = {
-  wrap: { display: 'flex', flexDirection: 'column', gap: 16, padding: 8 },
-  names: { display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' },
-  nameCard: { minWidth: 120, textAlign: 'center', padding: 12 },
-  name: { fontSize: 26, fontWeight: 900 },
+const s: Record<string, CSSProperties> = {
+  wrap: { display: 'flex', flexDirection: 'column', gap: '0.5em', fontSize: 'clamp(16px, 3cqi, 30px)', lineHeight: 1.25 },
+  names: { display: 'flex', flexWrap: 'wrap', gap: '0.2em 0.7em', justifyContent: 'center', fontSize: '1.2em', fontWeight: 900 },
+  name: { whiteSpace: 'nowrap' },
   initial: { background: 'var(--sun)', borderRadius: 6, padding: '0 4px', textDecoration: 'underline' },
-  also: { textAlign: 'center' },
-  alsoNames: { display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'center', fontSize: 24, fontWeight: 900 },
-  alsoName: { whiteSpace: 'nowrap' },
-  words: { display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 6 },
-  word: {
-    background: 'var(--card)',
-    border: '3px solid var(--ink)',
-    borderRadius: 999,
-    padding: '4px 12px',
-    fontWeight: 900,
+  word: { display: 'inline-block', background: 'var(--card)', border: '3px solid var(--ink)', borderRadius: 999, padding: '0 0.5em', fontWeight: 900, margin: 3 },
+  box: { background: '#fffdf6', border: '3px solid #3b2a20', borderRadius: 12, padding: '0.4em 0.6em' },
+  colleges: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(14em, 1fr))', gap: '0 1em' },
+  row: {
+    display: 'grid', gridTemplateColumns: 'auto 1fr auto', alignItems: 'center', gap: '0 0.6em',
+    padding: '0.35em 0.6em', background: '#fffdf6', border: '3px solid #3b2a20', borderLeftWidth: '0.45em', borderRadius: 12,
   },
+  rank: { fontWeight: 900, fontSize: '1.3em', minWidth: '1em', textAlign: 'center' },
+  team: { fontWeight: 900, overflowWrap: 'anywhere' },
+  small: { fontSize: 'max(16px, 0.8em)', opacity: 0.8 },
+  score: { fontWeight: 900, fontSize: '1.15em', whiteSpace: 'nowrap' },
+  nowrap: { whiteSpace: 'nowrap' },
 };

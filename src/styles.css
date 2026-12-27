@@ -1,18 +1,51 @@
+/* Shared look for every screen. Base colours (--bg, --ink, --sun, --good,
+   --bad, --card, --muted, --font, --radius) come from config/theme.ts. */
+
+/* The bright trail palette: use these instead of new hex codes. */
+:root {
+  --grape: #7b2ff7;      /* the road, headings, brand */
+  --lemon: #ffd60a;      /* road dashes, highlights */
+  --mint: #00b85c;       /* done ✓ */
+  --berry: #ff4d6d;      /* attention */
+  --sky-blue: #4cc9f0;
+  --tangerine: #ff7b2e;
+  --lilac: #9b5de5;
+  --locked: #cfcfd6;     /* 🔒 stops */
+  --paper-2: #ffe9c7;    /* a slightly darker paper for bars */
+  --shadow: 0 4px 0 var(--ink);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
 body {
-  background: var(--bg);
+  background:
+    radial-gradient(circle at 12% 8%, #ffe0f0 0, transparent 38%),
+    radial-gradient(circle at 92% 18%, #d9f4ff 0, transparent 34%),
+    radial-gradient(circle at 70% 100%, #e3fbd5 0, transparent 40%),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font);
   font-size: 18px;
   line-height: 1.35;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
   touch-action: manipulation; /* no double-tap zoom */
   overscroll-behavior: none;   /* no pull-to-refresh */
 }
 body.no-scroll { overflow: hidden; position: fixed; inset: 0; }
-h1, h2, h3 { margin: 0 0 0.4em; line-height: 1.1; }
+h1, h2, h3 { margin: 0 0 0.4em; line-height: 1.1; text-wrap: balance; }
+h1 { font-size: clamp(30px, 8vw, 48px); }
+h2 { font-size: clamp(24px, 6.5vw, 30px); }
+a { color: var(--grape); }
+a:has(> button) { text-decoration: none; }
 
+/* ---- buttons: primary (default, yellow), .secondary (white), .danger (red).
+   Sizes: default, .big (wide phone action), .small (host card tools). */
 button, .btn {
   font: inherit;
   font-weight: 800;
@@ -20,36 +53,139 @@ button, .btn {
   min-width: 48px;
   padding: 10px 18px;
   border: 3px solid var(--ink);
-  border-radius: var(--radius);
-  background: var(--sun);
+  border-radius: 14px;
+  background: linear-gradient(#ffd84d, var(--sun));
   color: var(--ink);
-  box-shadow: 0 4px 0 var(--ink);
+  box-shadow: var(--shadow);
   cursor: pointer;
   user-select: none;
+  line-height: 1.15;
+  transition: transform 0.08s, box-shadow 0.08s, filter 0.15s;
 }
-button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
-button:disabled { opacity: 0.5; }
+button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, [role='button']:focus-visible {
+  outline: 4px solid var(--sky-blue);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  button:hover:not(:disabled) { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 5px 0 var(--ink); }
+}
 button.secondary { background: var(--card); }
 button.danger { background: var(--bad); color: #fff; }
+button.big { width: 100%; font-size: 24px; padding: 14px 18px; border-radius: 18px; }
+button.small { font-size: 16px; padding: 8px 12px; }
+
 input, select {
   font: inherit;
   font-size: 18px; /* >=16px stops iOS zoom on focus */
   min-height: 48px;
+  max-width: 100%;
+  min-width: 0;
   padding: 8px 12px;
   border: 3px solid var(--ink);
   border-radius: 12px;
   background: #fff;
+  color: var(--ink);
 }
+input::placeholder { color: #cbbfb2; opacity: 1; }
+input[type='checkbox'] { width: 24px; height: 24px; min-height: 0; accent-color: var(--grape); }
+
+/* ---- boxes */
 .card {
   background: var(--card);
   border: 3px solid var(--ink);
   border-radius: var(--radius);
   padding: 16px;
   box-shadow: 0 5px 0 var(--ink);
+  min-width: 0;
 }
-.page { max-width: 480px; margin: 0 auto; padding: 16px; }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-weight: 700;
+  background: #fff;
+}
+.eyebrow { color: var(--muted); font-weight: 800; font-size: 16px; }
+.page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+}
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .muted { color: var(--muted); }
+
+/* ---- phone screen frame: top bar, scrolling middle, action bar at the bottom.
+   On a laptop the phone layout stays a centred column. */
+.phone-frame {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.phone-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(8px + var(--safe-top)) calc(12px + var(--safe-right)) 8px calc(12px + var(--safe-left));
+  background: var(--card);
+  border-bottom: 3px solid var(--ink);
+  min-height: 52px;
+}
+.phone-bar > * { min-width: 0; }
+.phone-bar .me { font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-action {
+  padding: 12px calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  border-top: 3px solid var(--ink);
+  background: var(--card);
+}
+.phone-col { width: 100%; max-width: 560px; margin: 0 auto; }
+/* Laptop: keep the bars' contents lined up with the 560px column. */
+@media (min-width: 600px) {
+  .phone-bar { padding-left: calc((100% - 536px) / 2); padding-right: calc((100% - 536px) / 2); }
+}
+.phone-banner {
+  padding: 8px 12px;
+  background: var(--lemon);
+  border-bottom: 3px solid var(--ink);
+  font-weight: 800;
+  text-align: center;
+}
+.wait-card { font-weight: 800; text-align: center; padding: 12px; box-shadow: none; }
+.wait-card.done { background: #dcfbe9; }
+.callout {
+  background: #fff7cc;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 20px;
+  font-weight: 900;
+}
+.callout-sub { font-size: 17px; font-weight: 600; margin-top: 2px; }
+.month-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-weight: 900;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.score-burst {
+  font-size: 48px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--grape);
+  text-shadow: 3px 3px 0 var(--lemon);
+}
 
 /* Screens put rounds inside .round-stage; the game fills it. */
 .round-stage { position: relative; overflow: hidden; }
@@ -65,4 +201,24 @@ input, select {
 
 @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes slide-up { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 .pop { animation: pop 0.35s ease-out both; }
+.slide-up { animation: slide-up 0.25s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .pop, .slide-up { animation: none; }
+}
+
+/* In a round the bar stays thin: the game gets the space. */
+.phone-bar.round-bar { min-height: 0; padding-top: calc(4px + var(--safe-top)); padding-bottom: 4px; }
+.progress {
+  height: 18px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+  background: #fff;
+}
+.progress > div { height: 100%; background: var(--lemon); transition: width 0.4s; }
+.progress.done > div { background: var(--mint); }
+
+/* Host team cards: a row of smaller tool buttons. */
+.host-tools button { font-size: 16px; padding: 8px 12px; }

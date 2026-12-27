@@ -9,6 +9,7 @@ export function DevIndex() {
     <div className="page" style={{ maxWidth: 720, paddingTop: problems.length ? 120 : 16 }}>
       <h1>🛠️ Dev tools</h1>
       <div className="row" style={{ marginBottom: 16 }}>
+        <Link to="/dev/solo"><button>🎮 Solo test (play it all yourself)</button></Link>
         <Link to="/dev/teams"><button className="secondary">👥 Teams playground</button></Link>
         <Link to="/dev/simulate"><button className="secondary">🧪 Simulate a room</button></Link>
       </div>
@@ -20,7 +21,7 @@ export function DevIndex() {
           const def = roundRegistry[slot.id];
           const label = `${String(i + 1).padStart(2, '0')}. ${def?.title ?? slot.id}`;
           const tags = [
-            slot.letter ? `🔤 letter ${slot.letter}` : '⭐ bonus',
+            slot.side ? '↪ side stop' : '🛣️ main road',
             slot.enabled ? '✅ on' : '⛔ off',
             def ? '' : '🚧 not built yet',
           ].filter(Boolean).join(' · ');

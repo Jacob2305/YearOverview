@@ -1,18 +1,38 @@
 // /dev/round/:id — play one round alone. No Firebase, no teams, no room.
+// If the round has its own test page (`Lab`), that is shown instead;
+// add ?generic=1 for this generic harness.
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { roundRegistry } from '../../rounds/registry';
-import { getPlan } from '../../core/plan';
+import { getPlan, roundPlayMs } from '../../core/plan';
 import { gameConfig } from '../../config/game.config';
 import type { RoundResult } from '../../rounds/types';
+import { RoundLoader } from '../shared';
 
 const TICK_MS = 100;
 
 export function DevRound() {
   const { id = '' } = useParams();
+  const [params] = useSearchParams();
+  const def = roundRegistry[id];
+  if (def?.Lab && params.get('generic') !== '1') {
+    const Lab = def.Lab;
+    return (
+      <>
+        <RoundLoader><Lab /></RoundLoader>
+        <Link to={`/dev/round/${id}?generic=1`} style={{ position: 'fixed', left: 4, bottom: 4, zIndex: 1000, fontSize: 12, background: 'var(--card)', padding: '2px 6px', borderRadius: 6, opacity: 0.8 }}>
+          generic harness
+        </Link>
+      </>
+    );
+  }
+  return <GenericHarness id={id} />;
+}
+
+function GenericHarness({ id }: { id: string }) {
   const def = roundRegistry[id];
   const planned = getPlan().find((r) => r.slot.id === id);
-  const defaultMs = planned?.playMs ?? gameConfig.defaults.playMs;
+  const defaultMs = planned ? roundPlayMs(planned, [1]) : gameConfig.defaults.playMs; // a team of one
 
   const [seed, setSeed] = useState('dev-seed');
   const [durationMs, setDurationMs] = useState(defaultMs);
@@ -70,19 +90,22 @@ export function DevRound() {
   const sec = (ms: number) => Math.ceil(ms / 1000);
 
   const game = (
-    <Game
-      key={`${runKey}-${seed}`}
-      content={def.content}
-      seed={seed}
-      durationMs={durationMs}
-      timeLeftMs={timeLeftMs}
-      paused={paused}
-      onProgress={(p) => setProgress((list) => [...list.slice(-19), p])}
-      onFinish={(r) => {
-        console.log(`[${id}] onFinish`, r);
-        setResult(r);
-      }}
-    />
+    <RoundLoader>
+      <Game
+        key={`${runKey}-${seed}`}
+        content={def.content}
+        seed={seed}
+        durationMs={durationMs}
+        timeLeftMs={timeLeftMs}
+        paused={paused}
+        untimed={planned?.untimed}
+        onProgress={(p) => setProgress((list) => [...list.slice(-19), p])}
+        onFinish={(r) => {
+          console.log(`[${id}] onFinish`, r);
+          setResult(r);
+        }}
+      />
+    </RoundLoader>
   );
 
   const resultBox = result && (
@@ -126,6 +149,7 @@ export function DevRound() {
       {/* Controls */}
       <div style={{ flex: 1, minWidth: 320, maxWidth: 480, display: 'grid', gap: 12 }}>
         <Link to="/dev">← All rounds</Link>
+        {def.Lab && <Link to={`/dev/round/${id}`}>🧪 Open this round's own test page</Link>}
         <h1 style={{ margin: 0 }}>{def.title}</h1>
         <p className="muted" style={{ margin: 0 }}>{def.instructions}</p>
 
@@ -180,7 +204,13 @@ export function DevRound() {
         {ResultView && (
           <div>
             <h3>Result view (host screen)</h3>
-            <div className="card"><ResultView content={def.content} seed={seed} /></div>
+            <div className="card">
+              <ResultView
+                content={def.content}
+                seed={seed}
+                results={result ? [{ teamId: 't1', name: 'Dev team', color: '#e4572e', symbol: '🛠️', latest: result, best: result }] : []}
+              />
+            </div>
           </div>
         )}
       </div>

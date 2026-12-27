@@ -1,7 +1,7 @@
 // /play — the phone screen. Join with a code and first name, then follow the game.
 // Refreshing or locking the phone brings you back to the same room, team and phase.
 import { useEffect, useMemo, useState } from 'react';
-import { ensureSignedIn, getFb, joinRoom, roomExists, useRoom, type Fb } from '../../core/room';
+import { ensureSignedIn, getFb, joinRoom, roomExists, stopPresence, useRoom, type Fb } from '../../core/room';
 import { getPlan } from '../../core/plan';
 import { Center, useWakeLock } from '../shared';
 import { PlayerGameView } from './PlayerGameView';
@@ -29,7 +29,9 @@ export function PlayerScreen() {
   // Auto re-join after a refresh (or straight away in dev mode).
   useEffect(() => {
     if (!uid || joined) return;
-    const target = saved ?? (devName && params.get('code') ? { code: params.get('code')!.toUpperCase(), name: devName } : null);
+    // A dev phone always follows the code in its URL, not an old saved room.
+    const devTarget = devName && params.get('code') ? { code: params.get('code')!.toUpperCase(), name: devName } : null;
+    const target = devTarget ?? saved;
     if (target) join(target.code, target.name, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
@@ -65,9 +67,22 @@ export function PlayerScreen() {
   useEffect(() => {
     if (!joined || room === undefined) return;
     if (room === null) { setError('That game has ended.'); leave(); }
-    else if (uid && !room.players[uid]) { setError('You were removed from the room. You can join again.'); setJoined(false); }
+    else if (uid && !room.players[uid]) {
+      setError('You were removed by the host. You can join again with the code.');
+      setJoined(false);
+      if (saved) stopPresence(fb.db, saved.code, uid);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room, joined, uid]);
+
+  // The host fixed our name: remember it, so a re-join keeps the new name.
+  const roomName = uid ? room?.players[uid]?.name : undefined;
+  useEffect(() => {
+    if (!saved || !roomName || roomName === saved.name) return;
+    const s = { ...saved, name: roomName };
+    localStorage.setItem(storageKey, JSON.stringify(s));
+    setSaved(s);
+  }, [roomName, saved, storageKey]);
 
   const plan = useMemo(() => getPlan(room?.meta.timerFactor ?? 1), [room?.meta.timerFactor]);
 
@@ -86,32 +101,35 @@ function JoinForm({ initialCode, initialName, error, onJoin }: {
   const [name, setName] = useState(initialName);
   const [busy, setBusy] = useState(false);
   return (
-    <div className="page" style={{ paddingTop: 40 }}>
-      <div style={{ fontSize: 64, textAlign: 'center' }}>🚐</div>
-      <h1 style={{ textAlign: 'center' }}>Join the road trip!</h1>
+    <div className="page" style={{ minHeight: '100dvh', display: 'grid', alignContent: 'center', gap: 16 }}>
+      <div style={{ textAlign: 'center' }}>
+        <div style={{ fontSize: 64, lineHeight: 1.1 }} aria-hidden>🚐</div>
+        <h1 style={{ margin: '8px 0 0' }}>Join the road trip!</h1>
+      </div>
       <form
         className="card"
-        style={{ display: 'grid', gap: 14 }}
+        style={{ display: 'grid', gap: 16 }}
         onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onJoin(code, name); setBusy(false); }}
       >
-        <label style={{ display: 'grid', gap: 4 }}>
+        <label style={{ display: 'grid', gap: 6, fontWeight: 800 }}>
           Room code
           <input
             value={code} maxLength={4} autoCapitalize="characters" autoComplete="off" inputMode="text"
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
-            style={{ fontSize: 32, letterSpacing: 8, textAlign: 'center', fontWeight: 900 }}
+            placeholder="ABCD"
+            style={{ width: '100%', fontSize: 36, letterSpacing: 10, textAlign: 'center', fontWeight: 900, textTransform: 'uppercase' }}
           />
         </label>
-        <label style={{ display: 'grid', gap: 4 }}>
+        <label style={{ display: 'grid', gap: 6, fontWeight: 800 }}>
           Your first name
-          <input value={name} maxLength={20} autoComplete="given-name" onChange={(e) => setName(e.target.value)} />
+          <input value={name} maxLength={20} autoComplete="given-name" onChange={(e) => setName(e.target.value)} style={{ width: '100%', fontSize: 22 }} />
         </label>
-        <button type="submit" disabled={busy || code.length < 4 || !name.trim()} style={{ fontSize: 24 }}>
+        <button type="submit" className="big" disabled={busy || code.length < 4 || !name.trim()}>
           {busy ? 'Joining…' : "Let's go!"}
         </button>
         {error && <div style={{ color: 'var(--bad)', fontWeight: 700 }}>⚠️ {error}</div>}
       </form>
-      <p className="muted" style={{ textAlign: 'center' }}>First name only, please. No account needed.</p>
+      <p className="muted" style={{ textAlign: 'center', margin: 0 }}>First name only, please. No account needed.</p>
     </div>
   );
 }

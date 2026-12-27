@@ -1,6 +1,26 @@
-# Round 05: Senior Send-off
-Part 1 "Who's graduating?": spell each senior's name by tapping scrambled letter tiles (seeded shuffle); tap a placed tile to undo; Skip reveals the name for fewer points. Correct = 🎓 celebration with the initial highlighted.
-Part 2 "META words": build 4-letter words from the initials (M E T A) and Submit. Finishes early when every accepted word is found.
-Score = 10 per spelled name (4 if skipped) + 15 per word for the first 4 words + 15 per bonus word, capped at 100.
-Edit `content.ts`: seniors (name, clue, photo), accepted words, points, nudge time, all text, and the results screen (`alsoCelebrating`, message).
-Text starting with "TODO:" (clues, message) is hidden until you fill it in. Photos: put files in public/private-photos/ and set `photo: '/private-photos/x.jpg'`.
+# Round 05: Senior Sendoff (folder/id `senior-sendoff`)
+
+Everyone plays: every phone of the team runs the game at once and sees the same progress.
+
+**No timer** (`untimed` prop): no round countdown on the phone and no points for time; the round ends itself when every senior is at college. `durationMs`/`timeLeftMs` are only a hidden safety cap; if the host presses End now, the partial score is reported. With `untimed` false the old ⏱ countdowns come back (only the display; scoring never uses time).
+
+1. **Part 1**: "Which four seniors attended Secret Angel at Ezra & Helen's home?" Any phone types names (case, spaces and punctuation ignored; names of 5+ letters may have one typo). Answers: Mahlah, Elijah, Aidan, Timothy (or Tim). Each correct name fills a slot ("by Amy"); a wrong name shows "… is not one of them. Try again!".
+2. **Part 2**: "Spell 5 words by rearranging their first initials": tap the M E A T tiles (seeded shuffle) to build a word; it is checked when all 4 are placed. Words: TEAM, MEAT, META, TAME, MATE.
+3. **Part 3**: the two seniors who weren't able to attend: Jin, Cissy.
+4. **Part 4, the maze**, at the team's own pace (no turn clock): one player steers one senior all the way to their college, then the next player (in `steererFor` order) takes the next senior (Mahlah → Vassar College, Tim → Queens College, Elijah → Rutgers, Cissy → Cooper Union, Jin → Stony Brook). Movement is cell by cell. The steering phone **swipes** by default: swipe anywhere on the maze and the senior slides along the corridor (`slideMs` per cell) until a junction, a corner, a dead end or a college; a new swipe while sliding turns at the next cell where that way is open; a tap stops. A **"⬆️ Use arrows"** button switches that phone to 4 arrow buttons (one cell per tap, hold to repeat every `arrowRepeatMs`); the choice is remembered on the phone (localStorage `senior-sendoff:controls`). Arrow keys on a laptop move one cell per press. `slideRoundCorners: true` makes swipes follow corners too (the maze is twisty, so with it off most slides are only 1-2 cells). Everyone else spectates the same foggy view (the senior walks there cell by cell too): a dark "👀 Spectating: Amy is steering Mahlah. 📣 Shout directions!" bar plus a "👀 Spectating" tag on the view, no controls. Everyone sees "Up next: <name>". The steerer has a "⏭ Pass to next" button (the same senior goes to the next player, who carries on from the same spot). If the steering phone goes offline, the next online teammate takes over from the last known spot. Fog: only `seeCells` around the senior are visible, plus a tiny map with a dot ("roughly where you are"; no walls, no college). **Arrow helper:** if the senior is not at college `hintAfterMs` (40 s) after their walk started, a big yellow arrow appears next to the senior pointing toward their college, with a "🧭 This way to Vassar College!" line (`text.hint`), on the steering phone AND every spectating phone. It uses the shared `seniorAt` (set when the maze starts and on every delivery) and `net.roundElapsedMs()`, so every phone shows it at the same moment, it survives reloads and it waits while the host pauses. The next senior starts from 0 again; "Pass to next" does not reset it. `hintFollowsPath: false` = the arrow points straight at the college like a compass (walls and all); `true` = it points the way to walk (first step of the shortest path, a much bigger help). A team of one steers every senior (no "Up next", no Pass).
+
+A part moves on when every answer is found. After `revealAfterMs[i]` in that part a "Show answers & move on" button appears (answers shown that way score nothing). The team never moves on by itself and no countdown is shown.
+
+## Score (content.ts `points`, adds up to 100)
+Part 1: 16 × share of names · Part 2: 15 × share of words · Part 3: 9 × share of names · Maze: 60 × share of seniors at college. No time bonus.
+The round ends when the last senior arrives (after the 3 s celebration line) or when the host ends it / the safety cap runs out (partial score).
+
+## How it works
+- `logic/answers.ts`: name and word checking. `logic/maze.ts`: the seeded maze (random walk with backtracking, so every cell can be reached; `loopChance` adds shortcuts), colleges near the corners and edge middles, `arrowMove` (one cell), `slideNext`/`slidePath` (swipe slides) and `hintAngle` (the arrow helper's direction). `logic/round.ts`: the team's shared progress (`sa`) and every change to it, who steers (`steererFor(turn)`: fixed order by player id, offline players skipped, so if the steering phone drops the next online teammate takes over; `turn` goes up when a senior is delivered (`deliver`) or the steerer passes (`passTurn`)), `hintShows` (arrow helper due), score. Tests in `logic/logic.test.ts`.
+- Shared values: `sa` (progress, via updateShared transactions so two phones can't double-count) and `pos` (the senior's last saved spot, every 1.5 s and at a hand-over). The steering phone also sends its spot with `sendState` (≤10/s); every phone shows the report with the most steps.
+- Every phone calls onFinish once; the core only uses the reporter's.
+- `Lab.tsx`: /dev/round/senior-sendoff with bots, "Jump to part", bot skill, speed, lag, offline toggles (a bot steers its senior all the way; it never passes), an "Untimed" checkbox (on by default), and in the maze "🧭 Skip to the arrow helper" (moves the clock to `hintAfterMs` after the current senior started).
+
+## Owner TODOs
+- Aidan's college: add `{ name: 'Aidan', college: '...' }` to `content.maze.seniors` (see the TODO there). The maze places one college per senior automatically.
+- Tune `maze` (size, fog, speed, `hintAfterMs`, `hintFollowsPath`) and `revealAfterMs` after a playtest.

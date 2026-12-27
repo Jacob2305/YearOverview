@@ -4,30 +4,36 @@
 import type { RoundDefinition } from './types';
 import tangYuan from './01-tang-yuan';
 import ywc from './02-ywc';
-import fnbsDash from './03-fnbs-dash';
 import babyPhotos from './04-baby-photos';
 import seniorSendoff from './05-senior-sendoff';
-import floodedBathroom from './06-flooded-bathroom';
 import toronto from './07-toronto';
 import beachDay from './08-beach-day';
 import volunteerDay from './09-volunteer-day';
 import hike from './10-hike';
-import escapeRoom from './11-escape-room';
+import avSetup from './11-av-setup';
 import newFaces from './12-new-faces';
+import bibleKrillion from './13-bible-krillion';
+import babies from './14-babies';
+import newcomers from './15-newcomers';
+import secretAngel from './16-secret-angel';
+import newGoer from './17-new-goer';
 
 const allRounds: RoundDefinition[] = [
   tangYuan,
+  newFaces,
   ywc,
-  fnbsDash,
   babyPhotos,
   seniorSendoff,
-  floodedBathroom,
   toronto,
   beachDay,
+  newcomers,
   volunteerDay,
   hike,
-  escapeRoom,
-  newFaces,
+  avSetup,
+  bibleKrillion,
+  babies,
+  secretAngel,
+  newGoer,
 ];
 
 export const roundRegistry: Record<string, RoundDefinition> = Object.fromEntries(

@@ -1,5 +1,14 @@
 # Round 08: Beach Day (Pack the Cooler)
-Drag snack pieces (1-5 cell shapes, each with an emoji + pattern + outline) from the tray into the cooler grid until every square is full. Tap a piece to turn it 90°; drag a placed piece off the cooler to take it out.
-Levels are always solvable: each cooler is cut into pieces from the seed first (re-rolled with seed+"!" if the self-check fails), then the pieces are shuffled and randomly turned.
-Score = round(100 x (cells in finished coolers + cells filled in the current cooler) / all cells in all coolers).
-Edit `content.ts` for the cooler sizes (`levels`), piece size mix, piece emoji/colors/patterns, celebration time and all on-screen text.
+**Everyone plays, one cooler per player.** Each player packs their own cooler on their own phone: drag snack pieces (1-5 cell shapes, each with an emoji + pattern + outline) from the tray into the grid until every square is full. Tap a piece to turn it 90° (pieces are never flipped); drag a placed piece off the cooler to take it out.
+
+**Spectating:** the strip at the top shows every teammate (You / name + "8/20", ✓ packed, ⏭ skipped). Tap a teammate to watch their cooler live (read-only) and call out tips; "🧊 My cooler" goes back. After packing, "Cooler packed!" shows for `celebrateSec`, then the phone switches to a teammate who is still packing.
+
+**Always solvable:** each cooler is cut into pieces first (`makeCooler` in `logic.ts`, seeded by the round seed + the player's id, so every phone can draw every teammate's cooler), then the pieces are shuffled and randomly turned. `logic.test.ts` checks 6,500 generated coolers (4x4, 5x4, 5x5, 6x5) with an independent brute-force solver (`solve`) that only turns pieces and does not know the cut.
+
+**Saved progress:** each player's cooler is a shared value `c-<player id>` (`CoolerRecord`: piece turns/places, done 0/1/2, squares filled), so a reloaded phone picks up where it left off.
+
+**End + score:** no timer (`untimed`). The round ends when every online teammate has packed or skipped ("Skip my cooler", tap twice). Team score = squares filled in all the team's coolers / all their squares (offline players who never started do not count). Host End now = the partial score.
+
+**Lab** (`/dev/round/beach-day`): you + 0-5 bots that pack their own coolers one snack every few seconds (using the solver), offline toggles, Host End now, and the solver's answer for your cooler.
+
+Edit `content.ts` for the cooler size (`cooler`), piece size mix, piece looks and all on-screen text.

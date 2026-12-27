@@ -1,12 +1,13 @@
 // Everything that reads or writes the database lives here.
 import { signInAnonymously, type User } from 'firebase/auth';
 import {
-  get, onDisconnect, onValue, ref, remove, serverTimestamp, set, update, type Database,
+  get, onDisconnect, onValue, ref, remove, runTransaction, serverTimestamp, set, update, type Database,
 } from 'firebase/database';
 import { useEffect, useState } from 'react';
 import type { Fb } from './firebase';
-import { normalizeRoom, type Room, type RoomState, type Submission } from './types';
-import type { Updates } from './logic';
+import { normalizeRoom, type Room, type RoomState, type SavedStats, type Submission } from './types';
+import type { RoundResult } from '../../rounds/types';
+import { buildResetToLobby, type Updates } from './logic';
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O (look like 1 and 0)
 
@@ -34,10 +35,7 @@ export async function createRoom(fb: Fb, timerFactor = 1): Promise<string> {
   for (let tries = 0; tries < 20; tries++) {
     const code = Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
     if (await roomExists(fb.db, code)) continue;
-    const state: RoomState = {
-      phase: 'lobby', roundIndex: 0, roundId: null, attempt: 0, endsAt: null,
-      pausedLeftMs: null, durationMs: 0, skipped: false, autoAdvance: true,
-    };
+    const state: RoomState = { phase: 'lobby', autoAdvance: true };
     await set(roomRef(fb.db, code), {
       meta: { hostUid: user.uid, createdAt: serverTimestamp(), seed: Math.random().toString(36).slice(2, 10), timerFactor },
       state,
@@ -48,7 +46,15 @@ export async function createRoom(fb: Fb, timerFactor = 1): Promise<string> {
 }
 
 export async function deleteRoom(db: Database, code: string) {
+  // Multiplayer round data lives outside the room (see roundNet.ts).
+  await remove(ref(db, `net/${code}`)).catch((e) => console.warn('net cleanup', e));
   await remove(roomRef(db, code));
+}
+
+/** Host: back to the lobby (keeps players and teams), and wipe the multiplayer round data. */
+export async function resetRoomToLobby(db: Database, code: string) {
+  await remove(ref(db, `net/${code}`)).catch((e) => console.warn('net cleanup', e));
+  await update(roomRef(db, code), buildResetToLobby());
 }
 
 /** Host: apply a multi-path update built by logic.ts. */
@@ -91,12 +97,44 @@ export async function submitRound(db: Database, code: string, roundId: string, t
   await set(roomRef(db, code, `subs/${roundId}/${teamId}`), sub);
 }
 
+/** Holder: save a round result as the team's latest, and as best if it is at least as good. */
+export async function saveRoundStats(db: Database, code: string, roundId: string, teamId: string, result: RoundResult) {
+  // Firebase does not accept undefined, so only copy what is set.
+  const clean: RoundResult = { score: result.score };
+  if (result.detail) clean.detail = result.detail.slice(0, 100);
+  if (result.stats && Object.keys(result.stats).length) clean.stats = result.stats;
+  if (result.awards?.length) clean.awards = result.awards.slice(0, 6).map((a) => a.slice(0, 60));
+  await runTransaction(roomRef(db, code, `stats/${roundId}/${teamId}`), (cur: SavedStats | null) => ({
+    latest: clean,
+    best: cur?.best && cur.best.score > clean.score ? cur.best : clean,
+  }));
+}
+
 export async function requestPass(db: Database, code: string, teamId: string, uid: string) {
   await set(roomRef(db, code, `passReq/${teamId}`), { from: uid, at: serverTimestamp() });
 }
 
-export async function submitFinal(db: Database, code: string, teamId: string, uid: string) {
-  await set(roomRef(db, code, `final/${teamId}`), { by: uid, at: serverTimestamp() });
+/** Player: "my phone has downloaded this round" (shown on the host screen). */
+export async function setReady(db: Database, code: string, uid: string, roundId: string) {
+  await set(roomRef(db, code, `ready/${uid}`), roundId);
+}
+
+/**
+ * Player: "Start" (trail, leader only), "I'm ready" (intro) or "Continue"
+ * (results). `key` is the team's step (stepKey in logic.ts); the host engine
+ * moves the team on once the acting leader (trail) or every connected
+ * teammate (intro, results) has tapped the same step.
+ */
+export async function setGo(db: Database, code: string, uid: string, key: string) {
+  await set(roomRef(db, code, `go/${uid}`), key);
+}
+
+/** Player: stop the online/offline marker (e.g. after the host removed us). */
+export async function stopPresence(db: Database, code: string, uid: string) {
+  const key = `${code}/${uid}`;
+  presenceWatchers.get(key)?.();
+  presenceWatchers.delete(key);
+  await onDisconnect(roomRef(db, code, `players/${uid}/connected`)).cancel().catch(() => {});
 }
 
 export async function leaveRoom(db: Database, code: string, uid: string) {

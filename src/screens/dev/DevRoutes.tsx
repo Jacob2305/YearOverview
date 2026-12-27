@@ -4,6 +4,7 @@ import { DevIndex } from './DevIndex';
 import { DevRound } from './DevRound';
 import { DevTeams } from './DevTeams';
 import { DevSimulate } from './DevSimulate';
+import { DevSolo } from './DevSolo';
 
 export default function DevRoutes() {
   return (
@@ -12,6 +13,7 @@ export default function DevRoutes() {
       <Route path="round/:id" element={<DevRound />} />
       <Route path="teams" element={<DevTeams />} />
       <Route path="simulate" element={<DevSimulate />} />
+      <Route path="solo" element={<DevSolo />} />
     </Routes>
   );
 }

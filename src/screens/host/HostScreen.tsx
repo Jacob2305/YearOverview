@@ -56,9 +56,10 @@ export function HostScreen({ timerFactor = 1, storageKey = 'cbm-host-room', onCo
   if (!room || !isHost) {
     return (
       <Center>
-        <div style={{ fontSize: 80 }}>🚐🗺️</div>
-        <h1 style={{ fontSize: 48 }}>CBM Youth 2026: Year in Review</h1>
-        <button style={{ fontSize: 28, padding: '16px 40px' }} onClick={newRoom}>Create a room</button>
+        <div style={{ fontSize: 96, lineHeight: 1 }} aria-hidden>🚐🗺️</div>
+        <h1 style={{ fontSize: 56, margin: 0 }}>CBM Youth 2026: Year in Review</h1>
+        <p className="muted" style={{ margin: 0, fontSize: 22 }}>Open this on the big screen. Phones join with a code.</p>
+        <button style={{ fontSize: 30, padding: '18px 44px' }} onClick={newRoom}>📺 Create a room</button>
         {room && !isHost && <p>This browser is not the host of room {code}.</p>}
         {error && <p style={{ color: 'var(--bad)' }}>{error}</p>}
       </Center>
@@ -66,11 +67,11 @@ export function HostScreen({ timerFactor = 1, storageKey = 'cbm-host-room', onCo
   }
 
   return (
-    <div style={{ minHeight: '100%', padding: 20 }}>
+    <div style={{ minHeight: '100%', padding: '16px 24px 24px', maxWidth: 2200, margin: '0 auto' }}>
       <HostTopBar code={code!} room={room} onDelete={removeRoom} />
       {room.state.phase === 'lobby' && <HostLobby fb={fb} code={code!} room={room} plan={plan} />}
-      {['intro', 'playing', 'results'].includes(room.state.phase) && <HostGame fb={fb} code={code!} room={room} plan={plan} />}
-      {['final', 'end'].includes(room.state.phase) && <HostFinal fb={fb} code={code!} room={room} plan={plan} />}
+      {room.state.phase === 'game' && <HostGame fb={fb} code={code!} room={room} plan={plan} />}
+      {room.state.phase === 'end' && <HostFinal fb={fb} code={code!} room={room} plan={plan} />}
     </div>
   );
 }
@@ -79,13 +80,20 @@ function HostTopBar({ code, room, onDelete }: { code: string; room: Room; onDele
   const players = Object.values(room.players);
   const online = players.filter((p) => p.connected !== false).length;
   return (
-    <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+    <div className="row" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
       <span className="row" style={{ gap: 16 }}>
-        <strong style={{ fontSize: 22 }}>Room <span style={{ letterSpacing: 4 }}>{code}</span></strong>
-        <span className="muted">👥 {online}/{players.length} online</span>
+        {/* After the lobby, latecomers can still join from this bar. */}
+        {room.state.phase === 'lobby'
+          ? <strong style={{ fontSize: 22 }}>Room <span style={{ letterSpacing: 4 }}>{code}</span></strong>
+          : (
+            <span className="card" style={{ padding: '6px 16px', boxShadow: '0 3px 0 var(--ink)', fontSize: 22, fontWeight: 800 }}>
+              📱 {window.location.host}/play · <span style={{ fontSize: 30, fontWeight: 900, letterSpacing: 4, color: 'var(--grape)' }}>{code}</span>
+            </span>
+          )}
+        <span className="muted" style={{ fontSize: 20 }}>👥 {online}/{players.length} online</span>
         {room.meta.timerFactor !== 1 && <span className="muted">⚡ fast timers ×{room.meta.timerFactor}</span>}
       </span>
-      <button className="danger" onClick={onDelete}>🗑 Delete room</button>
+      <button className="danger small" onClick={onDelete}>🗑 Delete room</button>
     </div>
   );
 }

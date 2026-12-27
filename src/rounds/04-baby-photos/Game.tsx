@@ -5,9 +5,8 @@ import { GameSurface } from '../../ui/GameSurface';
 import { makeRng } from '../../ui/rng';
 import { useFinishOnce, useProgress, useTimeUp } from '../../ui/hooks';
 
-// Numbered badges so pairs never rely on color alone.
-const BADGES = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨'];
-const badge = (n: number) => BADGES[n - 1] ?? String(n);
+// Numbered badges so pairs never rely on color alone (the badge is already a circle).
+const badge = (n: number) => String(n);
 
 // One screen of pairs. All numbers are indexes into content.people.
 interface PairSet {
@@ -380,7 +379,8 @@ function Placeholder({ face, accessory }: { face: string; accessory: string }) {
 }
 
 const styles: Record<string, CSSProperties> = {
-  hud: { position: 'absolute', top: 0, left: 0, right: 0, padding: '10px 12px 8px', zIndex: 2, pointerEvents: 'none' },
+  // HUD and body stay phone-width (max 560px, centred) on a big screen.
+  hud: { position: 'absolute', top: 0, left: 0, right: 0, maxWidth: 560, margin: '0 auto', padding: '10px 12px 8px', zIndex: 2, pointerEvents: 'none' },
   hudRow: { display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 },
   chip: {
     background: 'var(--card)',
@@ -396,7 +396,10 @@ const styles: Record<string, CSSProperties> = {
   body: {
     position: 'absolute',
     inset: 0,
+    maxWidth: 560,
+    margin: '0 auto',
     paddingTop: 78,
+    paddingBottom: 'env(safe-area-inset-bottom)',
     display: 'flex',
     flexDirection: 'column',
   },
@@ -483,7 +486,7 @@ const styles: Record<string, CSSProperties> = {
     gap: 4,
     justifyContent: 'center',
   },
-  wasText: { fontSize: 14 },
+  wasText: { fontSize: 16 },
   svg: { position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0, overflow: 'visible' },
   ghost: {
     position: 'absolute',

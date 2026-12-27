@@ -10,3 +10,15 @@ ui-debug.log
 public/private-photos/*
 !public/private-photos/README.md
 *.tsbuildinfo
+
+# Owner's troll clip for the AV round (may show youth members): never commit
+src/rounds/11-av-setup/troll/*.mp4
+src/rounds/11-av-setup/troll/*.webm
+src/rounds/11-av-setup/troll/*.mov
+src/rounds/11-av-setup/troll/*.mp3
+src/rounds/11-av-setup/troll/*.ogg
+src/rounds/11-av-setup/troll/*.wav
+src/rounds/11-av-setup/troll/*.m4a
+
+# Owner's source pictures (may show youth members): never commit
+pictures/

@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
+    "dev:https": "vite --host --mode https --port 5174",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b",
     "emulators": "firebase emulators:start --project demo-cbm-youth",
-    "test:rules": "firebase emulators:exec --only auth,database --project demo-cbm-youth \"INTEGRATION=1 vitest run\"",
+    "test:rules": "firebase emulators:exec --only auth,database --project demo-cbm-youth \"vitest run --mode integration\"",
     "deploy": "npm run build && firebase deploy --only hosting,database"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "firebase-tools": "^15.40.0",
     "typescript": "^7.1.2",

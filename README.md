@@ -14,20 +14,25 @@ npm test             # logic tests
 
 - `/dev`: list of all rounds
 - `/dev/round/<id>`: play one round alone, with restart, time slider and seed
-- `/dev/teams`: team shuffling playground (phase 2)
-- `/dev/simulate`: full fake room on the emulator (phase 3)
+- `/dev/solo`: play the whole real game alone (you are the team leader)
+- `/dev/teams`: team shuffling playground
+- `/dev/simulate`: full fake room on the emulator with bots
 
 ## Where to edit things
 
 | What | Where |
 |---|---|
-| Round order, on/off, timers, letters, final word | `src/config/game.config.ts` |
+| Round order, on/off, timers, stop names, side stops (`side: true`), end titles | `src/config/game.config.ts` |
+| Months and pop-up blurbs on the trail | `src/config/track.config.ts` |
+| Year Overview captions and photo paths | `src/config/overview.config.ts` |
 | Team size, names, colors | `src/config/teams.config.ts` |
 | Colors and fonts | `src/config/theme.ts` |
 | A round's text, answers, photos, difficulty | `src/rounds/NN-id/content.ts` |
 | Which rounds exist | `src/rounds/registry.ts` (the only file that lists them) |
 
-Real photos go in `public/private-photos/` (git-ignored).
+Real photos go in `public/private-photos/` (git-ignored). Year Overview photos go in
+`public/private-photos/overview/<round id>.jpg` (plus `intro.jpg` and `outro.jpg`); a missing
+photo shows a "📷 Photo coming soon" card.
 
 ## Local multiplayer testing
 

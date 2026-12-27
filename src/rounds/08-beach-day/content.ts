@@ -1,15 +1,12 @@
 // Everything you might want to tweak for the Beach Day round lives here.
 export const content = {
   title: 'Pack the Cooler!',
-  instructions: 'Drag the snacks into the cooler so every square is filled. Tap a snack to turn it.',
+  instructions: 'Everyone packs their own cooler! Drag the snacks in so every square is filled; tap a snack to turn it. Done? Tap a teammate at the top to watch their cooler and call out tips.',
 
-  // Coolers to pack, in order. Bigger = harder. Every layout is always solvable
-  // (the game cuts the grid into pieces first, then shuffles them).
-  levels: [
-    { cols: 4, rows: 4 },
-    { cols: 5, rows: 4 },
-    { cols: 5, rows: 5 },
-  ],
+  // One cooler per player, all the same size (a different layout each).
+  // Every cooler is always solvable: the game cuts the grid into pieces first,
+  // then shuffles and turns them (checked by logic.test.ts with a solver).
+  cooler: { cols: 5, rows: 4 },
 
   // How often each piece size is chosen when cutting the grid (size: weight).
   // Mostly 3-4 cell pieces. 1-cell pieces only appear as leftovers.
@@ -34,15 +31,27 @@ export const content = {
     { emoji: '🍪', label: 'Cookie', color: '#d4a373', pattern: 'hlines', outline: 'double' },
   ],
 
-  celebrateSec: 1.6, // how long "Cooler packed!" shows before the next cooler
+  // No timer: the round ends when every online teammate has packed (or skipped) their cooler.
+  // Team score = squares filled in all the team's coolers / all their squares (all packed = 100).
+  // "Skip my cooler" (tap twice) counts only the squares filled so far.
+
+  celebrateSec: 1.6, // how long "Cooler packed!" shows, then your phone switches to a teammate still packing
 
   // On-screen text
-  levelText: 'Cooler', // "Cooler 2/3"
   trayHint: 'Tap = turn · Drag = pack',
+  skipText: 'Skip my cooler',
+  skipConfirmText: 'Tap again to skip',
   packedText: 'Cooler packed! 🧊',
-  doneText: 'Done!',
+  you: 'You',
+  myCooler: '🧊 My cooler',
+  watching: '👀 Watching {name}\'s cooler. Call out tips!', // {name} = the teammate
+  watchingDone: '✅ {name} packed it!',
+  watchingNotYet: '{name} hasn\'t started yet.',
+  doneMine: '✅ Your cooler is packed! Tap a teammate above to watch and help.',
+  skippedMine: 'You skipped your cooler. Tap a teammate above to watch and help.',
+  waitingTeam: 'Waiting for your team… ({done}/{total} done)',
   allDoneText: 'Every cooler packed! 🏖️',
-  resultLine: 'Every cooler had a perfect fit!',
+  resultLine: 'Everyone packed their own cooler!',
 };
 
 export type BeachDayContent = typeof content;
