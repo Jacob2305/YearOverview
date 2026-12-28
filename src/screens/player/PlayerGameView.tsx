@@ -83,6 +83,10 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
   const firstStopPlayed = !!teamId && !!plan[0] && !!room.subs[plan[0].slot.id]?.[teamId]?.done;
   const showWelcome = inGame && ts?.phase === 'trail' && ts.roundIndex === 0 && !firstStopPlayed && !welcomeSeen;
   const closeWelcome = () => setWelcomeSeen(true);
+  // Personal rooms: the stop pop-up opens by itself only on the first arrival (after the welcome).
+  // Once the team has left the trail (played or left a stop), coming back shows just the roadmap.
+  const [leftTrailOnce, setLeftTrailOnce] = useState(false);
+  useEffect(() => { if (ts && ts.phase !== 'trail') setLeftTrailOnce(true); }, [ts?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!nextRound || readyFor === nextRound.slot.id) return;
     let cancelled = false;
@@ -231,7 +235,7 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
     body = (
       <>
         <PhoneTrack
-          plan={plan} ts={ts} team={team} recap={recap} autoOpen={!showWelcome}
+          plan={plan} ts={ts} team={team} recap={recap} autoOpen={!showWelcome && !(personal && leftTrailOnce)}
           current={isLeader ? startButton : waitingForLeader} replay={replay}
           scored={scored} startOther={personal ? startOther : undefined}
           header={
