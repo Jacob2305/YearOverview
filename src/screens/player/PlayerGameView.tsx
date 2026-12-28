@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { gameConfig } from '../../config/game.config';
 import { trackConfig } from '../../config/track.config';
 import {
-  actingLeader, replayKey, roundSeed, setGo, setReady, stepKey, teamLeader, teamOf, teamRoundResults, teamTaps, timeLeftMs,
+  actingLeader, backKey, isPersonal, replayKey, roundSeed, scoredStops, setGo, setReady, stepKey, teamLeader, teamOf, teamRoundResults, teamTaps, timeLeftMs,
   type Fb, type Room,
 } from '../../core/room';
 import { preloadRound } from '../../core/preload';
@@ -18,6 +18,8 @@ import { Center, Countdown, crown, FinalScores, TeamBadge, teamRecap, useTotals 
 import { PhoneTrack, SEASON } from '../Track';
 import { OverviewRecap } from '../Overview';
 import { PlayerRound, PassButton } from './PlayerRound';
+import { TeamPicker } from './TeamPicker';
+import { RoundMenu } from './RoundMenu';
 
 export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
   fb: Fb; code: string; uid: string; room: Room; plan: PlannedRound[]; onLeave: () => void;
@@ -65,6 +67,22 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
   const [loadFailed, setLoadFailed] = useState(false);
   const [showTrail, setShowTrail] = useState(false); // end screen: looking at the trail to replay a stop
   useEffect(() => { if (global !== 'end') setShowTrail(false); }, [global]);
+  // The team finished every stop: anyone on it can open the Year Overview from the roadmap.
+  const [showOverview, setShowOverview] = useState(false);
+  // Personal room (a player's own, from /play): every stop is open; done = has a score.
+  const personal = isPersonal(room);
+  const scored = personal && teamId ? scoredStops(room, plan, teamId) : undefined;
+  const yearDone = ts?.phase === 'done' || (global === 'end' && showTrail)
+    || (personal && !!teamId); // personal rooms: the full overview is always open
+  useEffect(() => { if (!yearDone) setShowOverview(false); }, [yearDone]);
+  const overviewButton = <button className="secondary big" onClick={() => setShowOverview(true)}>{trackConfig.text.openOverview}</button>;
+  // Welcome pop-up ("2026 is over!") before the first stop (Tang Yuan) opens. Shown each time
+  // this phone reaches the trail at stop 1 while the first stop has no score yet (not remembered
+  // across reloads, so a reset room or a re-join always gets it again).
+  const [welcomeSeen, setWelcomeSeen] = useState(false);
+  const firstStopPlayed = !!teamId && !!plan[0] && !!room.subs[plan[0].slot.id]?.[teamId]?.done;
+  const showWelcome = inGame && ts?.phase === 'trail' && ts.roundIndex === 0 && !firstStopPlayed && !welcomeSeen;
+  const closeWelcome = () => setWelcomeSeen(true);
   useEffect(() => {
     if (!nextRound || readyFor === nextRound.slot.id) return;
     let cancelled = false;
@@ -87,7 +105,12 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
     );
   }
   if (inGame && ts?.phase === 'playing' && r && teamId && (isHolder || everyonePlays)) {
-    return <PlayerRound fb={fb} code={code} uid={uid} room={room} round={r} teamId={teamId} timeLeftMs={left} />;
+    return (
+      <>
+        <PlayerRound fb={fb} code={code} uid={uid} room={room} round={r} teamId={teamId} timeLeftMs={left} />
+        <RoundMenu fb={fb} code={code} uid={uid} room={room} teamId={teamId} onLeave={onLeave} />
+      </>
+    );
   }
 
   const recap = (roundId: string) => (teamId ? teamRecap(room, teamId, roundId) : {});
@@ -128,6 +151,25 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
         </div>
       : <div className="muted" style={{ fontSize: 16 }}>{trackConfig.text.replayWaiting} {leaderName ?? 'the leader'} {trackConfig.text.replayWaitingEnd}</div>;
   };
+  // Personal room: start any open stop from its pop-up (the leader), others wait.
+  const startOther = (index: number) => {
+    const id = plan[index]?.slot.id;
+    if (!id || !teamId) return null;
+    const key = replayKey(room, teamId, id);
+    const asked = room.go[uid] === key;
+    return isLeader
+      ? <button className="big" disabled={asked} onClick={() => setGo(fb.db, code, uid, key).catch((e) => console.warn('Tap not saved', e))}>
+          {asked ? '⏳ Starting…' : `${trackConfig.text.startStop} ${plan[index].slot.stop}`}
+        </button>
+      : <div className="card wait-card">{trackConfig.text.waitingLeader} {leaderName ?? 'the leader'} to start it</div>;
+  };
+  const personalCard = personal && (
+    <div className="card" style={{ display: 'grid', gap: 4, background: '#fff8d6' }}>
+      <strong style={{ fontSize: 18 }}>{trackConfig.text.personalRoom} <span style={{ fontSize: 24, letterSpacing: 3 }}>{code}</span></strong>
+      <span style={{ fontSize: 16 }}>{trackConfig.text.personalJoin} {window.location.host}/play</span>
+      <span className="muted" style={{ fontSize: 16 }}>{trackConfig.text.personalOpen}</span>
+    </div>
+  );
   const leaderLine = officialLeader && (
     <div style={{ fontSize: 16 }}>
       👑 Leader: <strong>{room.players[officialLeader]?.name}</strong>
@@ -138,23 +180,15 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
   let body: React.ReactNode;
   let action: React.ReactNode = null; // big button stuck to the bottom of the screen
 
-  if (!teamId && global !== 'end') {
+  if (global === 'lobby') {
+    // Pick your own team (join one or make a new one); the host can still move people.
+    body = <TeamPicker fb={fb} code={code} uid={uid} room={room} />;
+  } else if (!teamId && global !== 'end') {
     body = <Center><div style={{ fontSize: 64 }}>🚐</div><h2>You're in, {me?.name}!</h2><p>The host is putting you on a team…</p></Center>;
-  } else if (global === 'lobby') {
-    body = (
-      <PhoneTrack
-        plan={plan} ts={undefined} team={team} recap={recap}
-        current={<div className="card" style={{ fontWeight: 800 }}>{trackConfig.text.lobby}</div>}
-        header={
-          <div className="card" style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
-            <div className="eyebrow">You're on</div>
-            <TeamBadge team={team} big />
-            {leaderLine}
-            <p style={{ margin: 0 }}>{trackConfig.text.lobby}</p>
-          </div>
-        }
-      />
-    );
+  } else if (yearDone && showOverview) {
+    // The Year Overview, opened from the roadmap; the way back stays at the bottom of the screen.
+    body = <div className="phone-col" style={{ padding: 12 }}><OverviewRecap room={room} plan={plan} /></div>;
+    action = <button className="big" onClick={() => setShowOverview(false)}>{trackConfig.text.backToRoadmap}</button>;
   } else if (global === 'end' && showTrail && teamId) {
     // Back on the trail after the end: look at the stops, the leader can play one again.
     body = (
@@ -169,7 +203,12 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
         }
       />
     );
-    action = <button className="secondary big" onClick={() => setShowTrail(false)}>🏆 Back to the final scores</button>;
+    action = (
+      <div style={{ display: 'grid', gap: 8 }}>
+        {overviewButton}
+        <button className="secondary big" onClick={() => setShowTrail(false)}>🏆 Back to the final scores</button>
+      </div>
+    );
   } else if (global === 'end') {
     body = (
       <div className="phone-col" style={{ padding: 12, display: 'grid', gap: 14 }}>
@@ -190,27 +229,37 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
     body = <Center><p style={{ margin: 0 }}>Getting your team ready…</p></Center>;
   } else if (ts.phase === 'trail' && r) {
     body = (
-      <PhoneTrack
-        plan={plan} ts={ts} team={team} recap={recap} autoOpen
-        current={isLeader ? startButton : waitingForLeader} replay={replay}
-        header={
-          <div className="card" style={{ display: 'grid', gap: 4 }}>
-            <strong style={{ fontSize: 20 }}>🗺️ Your team's 2026 trail</strong>
-            <span>Tap any stop to look at it. Next up: <strong>{r.slot.stop}</strong>.</span>
-            {leaderLine}
-          </div>
-        }
-      />
+      <>
+        <PhoneTrack
+          plan={plan} ts={ts} team={team} recap={recap} autoOpen={!showWelcome}
+          current={isLeader ? startButton : waitingForLeader} replay={replay}
+          scored={scored} startOther={personal ? startOther : undefined}
+          header={
+            <div style={{ display: 'grid', gap: 10 }}>
+              {personalCard}
+              <div className="card" style={{ display: 'grid', gap: 4 }}>
+                <strong style={{ fontSize: 20 }}>🗺️ Your team's 2026 trail</strong>
+                <span>{personal ? 'Every stop is open: tap one to play it. Suggested next:' : 'Tap any stop to look at it. Next up:'} <strong>{r.slot.stop}</strong>.</span>
+                {leaderLine}
+              </div>
+            </div>
+          }
+        />
+        {showWelcome && <WelcomePopup onNext={closeWelcome} />}
+      </>
     );
-    action = isLeader ? startButton : waitingForLeader;
+    action = showWelcome ? null : yearDone
+      ? <div style={{ display: 'grid', gap: 8 }}>{overviewButton}{isLeader ? startButton : waitingForLeader}</div>
+      : isLeader ? startButton : waitingForLeader;
   } else if (ts.phase === 'done') {
     // The trail scrolls to the finish, so the "all done" card sits in the bottom bar.
-    body = <PhoneTrack plan={plan} ts={ts} team={team} recap={recap} replay={replay} />;
+    body = <PhoneTrack plan={plan} ts={ts} team={team} recap={recap} replay={replay} scored={scored} header={personalCard || undefined} />;
     action = (
       <div className="pop" style={{ display: 'grid', gap: 2, textAlign: 'center' }}>
         <div style={{ fontSize: 20, fontWeight: 900 }}>{trackConfig.text.teamDone}</div>
         <div>Total <strong>{totals[teamId!]}</strong> pts · Rank <strong>#{rank}</strong> so far</div>
         <div className="muted" style={{ fontSize: 16 }}>{trackConfig.text.waitingOthers}</div>
+        {overviewButton}
       </div>
     );
   } else if (ts.phase === 'intro' && r) {
@@ -227,6 +276,12 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
             : <div className="callout">🫂 Huddle around {holderName ?? 'your teammate'}!</div>}
           {taps && <TapList room={room} teamId={teamId!} tappedIds={taps.tappedIds} />}
           {!everyonePlays && <PassButton fb={fb} code={code} uid={uid} room={room} teamId={teamId!} />}
+          {isLeader && (
+            <button className="secondary small" style={{ minHeight: 48, justifySelf: 'center' }}
+              onClick={() => { const k = backKey(ts); if (k && confirm(trackConfig.text.backToRoadmapConfirm)) setGo(fb.db, code, uid, k).catch((e) => console.warn('Tap not saved', e)); }}>
+              {trackConfig.text.backToRoadmapStop}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -290,14 +345,43 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
     <div className="phone-frame">
       <div className="phone-bar">
         <span className="me">{crown(room, teamId, uid)}{me?.name}</span>
-        <TeamBadge team={team} />
+        <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+          <TeamBadge team={team} />
+          <button className="secondary small" onClick={onLeave} style={{ minHeight: 48, padding: '4px 10px', fontSize: 16, whiteSpace: 'nowrap' }}>{trackConfig.text.leaveButton}</button>
+        </span>
       </div>
       {room.state.paused && inGame && (
         <div className="phone-banner">{trackConfig.text.pausedAll}</div>
       )}
       {/* A new key per screen, so each screen starts scrolled to the top. */}
-      <div key={`${global}:${ts?.phase}`} data-scroll style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', position: 'relative' }}>{body}</div>
+      <div key={`${global}:${ts?.phase}:${showOverview}`} data-scroll style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', position: 'relative' }}>{body}</div>
       {action && <div className="phone-action"><div className="phone-col">{action}</div></div>}
+    </div>
+  );
+}
+
+/** "2026 is over!" pop-up, shown before the first stop's pop-up. Looks like the stop pop-up (bottom sheet). */
+function WelcomePopup({ onNext }: { onNext: () => void }) {
+  const t = trackConfig.text;
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#0006', display: 'flex', alignItems: 'flex-end' }}>
+      <div
+        role="dialog"
+        aria-label={t.welcomeTitle}
+        className="pop"
+        style={{
+          width: '100%', maxWidth: 560, margin: '0 auto', maxHeight: '85dvh', overflowY: 'auto',
+          background: '#fff', border: '3px solid var(--ink)', borderBottom: 'none', borderTop: '8px solid var(--lemon)',
+          borderRadius: '24px 24px 0 0', boxShadow: '0 -2px 28px #0005',
+          padding: '20px calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left))',
+          display: 'grid', gap: 12, textAlign: 'center',
+        }}
+      >
+        <div style={{ fontSize: 64, lineHeight: 1 }}>{t.welcomeEmoji}</div>
+        <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.15 }}>{t.welcomeTitle}</div>
+        <p style={{ fontSize: 20, margin: 0 }}>{t.welcomeLine}</p>
+        <button className="big" onClick={onNext} autoFocus style={{ fontSize: 24 }}>{t.welcomeNext}</button>
+      </div>
     </div>
   );
 }

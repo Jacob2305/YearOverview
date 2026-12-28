@@ -7,7 +7,7 @@ import {
   buildTeamNext, leaderStarted, stepKey, stopStatus, teamDone, teamLeader, teamTaps, timeLeftMs,
   buildAddTeam, buildBackToTrail, buildDeleteTeam, buildEndGame, buildKickPlayer, buildMarkDone, buildMarkOffline,
   buildRenamePlayer, buildRenameTeam, buildReopenGame, buildResetToLobby, buildSendToStop, buildSetAdjust,
-  buildSetRoundScore, buildSetTimerFactor, buildStartStopNow, nextAttempt, playerStatus, countedSubs, replayKey, buildReplayAfterEnd,
+  buildSetRoundScore, buildSetTimerFactor, buildStartStopNow, buildTeamRequests, buildAssignLateJoiners, buildStartPersonalRoom, scoredStops, replayRequest, backKey, nextAttempt, playerStatus, countedSubs, replayKey, buildReplayAfterEnd,
 } from './logic';
 import { teamTotals } from '../scoring';
 import { normalizeRoom, type Room } from './types';
@@ -634,3 +634,150 @@ describe('play a done stop again', () => {
     expect(allTeamsDone(room)).toBe(true);
   });
 });
+
+describe('players pick their own team in the lobby', () => {
+  const styles = [
+    { name: 'One', color: '#f00', symbol: '1' }, { name: 'Two', color: '#0f0', symbol: '2' },
+    { name: 'Empty', color: '#00f', symbol: '3' }, { name: 'Four', color: '#ff0', symbol: '4' },
+  ];
+  const ask = (room: Room, uid: string, want: string, at = 1) => apply(room, { [`teamReq/${uid}`]: { want, at } });
+
+  it('join moves the player and clears the request', () => {
+    let room = ask(makeRoom(), 'a', 't3');
+    room = apply(room, buildTeamRequests(room, styles));
+    expect(room.assign.a).toBe('t3');
+    expect(room.teamReq).toEqual({});
+  });
+
+  it('make a new team: next config team, the maker leads it', () => {
+    let room = ask(makeRoom(), 'a', 'new');
+    room = apply(room, buildTeamRequests(room, styles));
+    expect(room.assign.a).toBe('t4');
+    expect(room.teams.t4.name).toBe('Four');
+    expect(teamLeader(room, 't4')).toBe('a');
+    expect(room.teams.t1).toBeDefined(); // b is still on t1
+  });
+
+  it('the team you leave is removed if nobody is left on it', () => {
+    let room = ask(makeRoom(), 'c', 't1');
+    room = apply(room, buildTeamRequests(room, styles));
+    expect(room.assign.c).toBe('t1');
+    expect(room.teams.t2).toBeUndefined();
+  });
+
+  it('nothing happens if you are already alone on a team, or every config team is used', () => {
+    let room = ask(makeRoom(), 'c', 'new'); // c is alone on t2 already
+    room = apply(room, buildTeamRequests(room, styles));
+    expect(room.assign.c).toBe('t2');
+    expect(Object.keys(room.teams).length).toBe(3);
+    room = ask(room, 'a', 'new');
+    room = apply(room, buildTeamRequests(room, styles.slice(0, 3))); // only 3 styles: full
+    expect(room.assign.a).toBe('t1');
+  });
+
+  it('two players make teams at the same moment: two different teams', () => {
+    let room = ask(ask(makeRoom(), 'a', 'new', 1), 'c', 't1', 0); // c joins t1 first, so b is not left alone
+    room = ask(room, 'b', 'new', 2);
+    room = apply(room, buildTeamRequests(room, [...styles, { name: 'Five', color: '#0ff', symbol: '5' }]));
+    expect(room.assign.a).toBe('t4');
+    expect(room.assign.b).toBe('t5');
+    expect(room.assign.c).toBe('t1');
+  });
+
+  it('ignored after the game started (and cleared)', () => {
+    let room = ask(onTrail(), 'a', 't2');
+    room = apply(room, buildTeamRequests(room, styles));
+    expect(room.assign.a).toBe('t1');
+    expect(room.teamReq).toEqual({});
+  });
+
+  it('nobody is auto-assigned in the lobby; in the game, late joiners still go to a team', () => {
+    let room = apply(makeRoom(), { 'players/d': { name: 'D', joinedAt: 9, connected: true } });
+    expect(buildAssignLateJoiners(room)).toBeNull();
+    room = apply(room, buildStartGame(room, plan));
+    expect(buildAssignLateJoiners(room)).toEqual({ 'assign/d': 't3' });
+  });
+});
+
+describe('personal rooms (a player hosts on /play)', () => {
+  const style = { name: 'Road Runners', color: '#f00', symbol: '🚗' };
+  function personal(): Room {
+    const base = normalizeRoom({
+      meta: { hostUid: 'a', createdAt: 0, seed: 's', timerFactor: 1, personal: true },
+      state: { phase: 'lobby', autoAdvance: true },
+      players: { a: { name: 'A', joinedAt: 1, connected: true } },
+    })!;
+    return apply(base, buildStartPersonalRoom(base, plan, 'a', style));
+  }
+  const finish = (room: Room, roundId: string) => apply(room, { [`subs/${roundId}/t1`]: { by: 'a', at: 1, score: 50, done: true } });
+  /** Run the team's current stop to its end and back to the trail. */
+  function playThrough(room: Room): Room {
+    room = apply(room, buildTeamNext(room, plan, 't1', 0)); // intro -> playing
+    room = finish(room, room.teamState.t1.roundId!);
+    room = apply(room, buildTeamNext(room, plan, 't1', 0)); // -> results
+    return apply(room, buildTeamNext(room, plan, 't1', 0)); // -> trail
+  }
+
+  it('the maker gets a team, leads it, and is on the trail at stop 1 at once', () => {
+    const room = personal();
+    expect(room.state.phase).toBe('game');
+    expect(room.assign.a).toBe('t1');
+    expect(teamLeader(room, 't1')).toBe('a');
+    expect(room.teamState.t1).toMatchObject({ phase: 'trail', roundIndex: 0 });
+  });
+
+  it('every stop is open: the leader can start stop 4 first, then comes back to stop 1', () => {
+    let room = personal();
+    const id = plan[3].slot.id;
+    room = apply(room, { 'go/a': replayKey(room, 't1', id) });
+    expect(replayRequest(room, plan, 't1')).toBe(3);
+    room = apply(room, buildTeamAuto(room, plan, 't1', 0, AUTO));
+    expect(room.teamState.t1).toMatchObject({ phase: 'intro', roundIndex: 3, returnTo: 0 });
+    room = playThrough(room);
+    expect(room.teamState.t1).toMatchObject({ phase: 'trail', roundIndex: 0 });
+    const scored = scoredStops(room, plan, 't1');
+    expect(scored.has(3)).toBe(true);
+    expect(stopStatus(room.teamState.t1, 3, scored)).toBe('done');
+    expect(stopStatus(room.teamState.t1, 5, scored)).toBe('current'); // open, not locked
+  });
+
+  it('stops already played are skipped when moving on; all scored = done', () => {
+    let room = personal();
+    room = finish(room, plan[1].slot.id); // stop 2 already has a score
+    room = apply(room, buildTeamNext(room, plan, 't1', 0)); // start stop 1
+    room = playThrough(room);
+    expect(room.teamState.t1.roundIndex).toBe(2);
+    for (const r of plan) room = finish(room, r.slot.id);
+    room = apply(room, { 'teamState/t1/phase': 'results', 'teamState/t1/roundIndex': 2, 'teamState/t1/roundId': plan[2].slot.id });
+    room = apply(room, buildTeamNext(room, plan, 't1', 0));
+    expect(room.teamState.t1.phase).toBe('done');
+  });
+
+  it('normal rooms still lock stops and do not allow starting a later stop', () => {
+    let room = onTrail();
+    room = apply(room, { [`go/${actingLeader(room, 't1')}`]: replayKey(room, 't1', plan[3].slot.id) });
+    expect(replayRequest(room, plan, 't1')).toBeNull();
+    expect(stopStatus(room.teamState.t1, 3)).toBe('locked');
+  });
+
+  it('a friend who joins later goes onto the team', () => {
+    let room = personal();
+    room = apply(room, { 'players/b': { name: 'B', joinedAt: 2, connected: true } });
+    expect(buildAssignLateJoiners(room)).toEqual({ 'assign/b': 't1' });
+  });
+});
+
+describe('the leader takes the team back to the roadmap mid-stop', () => {
+  it('works from the intro and while playing; only the acting leader counts', () => {
+    let room = started(); // t1 in round 1's intro
+    const leader = actingLeader(room, 't1')!;
+    const other = membersOfTeamIds(room, 't1').find((id) => id !== leader)!;
+    room = apply(room, { [`go/${other}`]: backKey(room.teamState.t1) });
+    expect(buildTeamAuto(room, plan, 't1', 0, AUTO)).toBeNull(); // not the leader: ignored (and not everyone is ready)
+    room = apply(room, buildTeamNext(room, plan, 't1', 0)); // -> playing
+    room = apply(room, { [`go/${leader}`]: backKey(room.teamState.t1) });
+    room = apply(room, buildTeamAuto(room, plan, 't1', 0, AUTO));
+    expect(room.teamState.t1).toMatchObject({ phase: 'trail', roundIndex: 0 });
+  });
+});
+function membersOfTeamIds(room: Room, t: string) { return Object.entries(room.assign).filter(([, x]) => x === t).map(([id]) => id); }

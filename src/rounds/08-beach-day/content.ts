@@ -1,7 +1,7 @@
 // Everything you might want to tweak for the Beach Day round lives here.
 export const content = {
   title: 'Pack the Cooler!',
-  instructions: 'Everyone packs their own cooler! Drag the snacks in so every square is filled; tap a snack to turn it. Done? Tap a teammate at the top to watch their cooler and call out tips.',
+  instructions: 'Everyone packs their own cooler! Drag the snacks in so every square is filled. Tap a snack to turn it, or use the Turn and Flip buttons. Done? Tap a teammate at the top to watch their cooler and call out tips.',
 
   // One cooler per player, all the same size (a different layout each).
   // Every cooler is always solvable: the game cuts the grid into pieces first,
@@ -31,16 +31,16 @@ export const content = {
     { emoji: '🍪', label: 'Cookie', color: '#d4a373', pattern: 'hlines', outline: 'double' },
   ],
 
-  // No timer: the round ends when every online teammate has packed (or skipped) their cooler.
+  // No timer: the round ends when every online teammate has packed their cooler (no skip button; the host can End now).
   // Team score = squares filled in all the team's coolers / all their squares (all packed = 100).
-  // "Skip my cooler" (tap twice) counts only the squares filled so far.
 
   celebrateSec: 1.6, // how long "Cooler packed!" shows, then your phone switches to a teammate still packing
 
   // On-screen text
-  trayHint: 'Tap = turn · Drag = pack',
-  skipText: 'Skip my cooler',
-  skipConfirmText: 'Tap again to skip',
+  trayHint: '👆 Tap a snack to turn it!', // on your own cooler (bouncing until your first turn)
+  turnBadge: '↻', // corner badge on tray snacks until your first turn
+  turnText: '↻ Turn',
+  flipText: '⇋ Flip',
   packedText: 'Cooler packed! 🧊',
   you: 'You',
   myCooler: '🧊 My cooler',

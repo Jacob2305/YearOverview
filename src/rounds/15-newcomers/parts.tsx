@@ -14,10 +14,11 @@ export function Avatar({ person, size = 56, showPhoto }: { person: Newcomer; siz
   if (showPhoto && person.photo && failedSrc !== person.photo) {
     return <img src={person.photo} alt={person.name} onError={() => setFailedSrc(person.photo!)} style={{ ...box, objectFit: 'cover', display: 'block' }} />;
   }
+  // The emoji size sits on an inner span: on the box itself an em size (e.g. "3.2em") would be
+  // measured against the bigger emoji font and blow the circle up.
   return (
-    <div aria-hidden style={{ ...box, background: showPhoto ? '#fff' : '#ffe27a', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: typeof size === 'number' ? size * 0.55 : `calc(${size} * 0.55)` }}>
-      {showPhoto ? person.emoji : '❓'}
+    <div aria-hidden style={{ ...box, background: showPhoto ? '#fff' : '#ffe27a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <span style={{ fontSize: typeof size === 'number' ? size * 0.55 : `calc(${size} * 0.55)`, lineHeight: 1 }}>{showPhoto ? person.emoji : '❓'}</span>
     </div>
   );
 }

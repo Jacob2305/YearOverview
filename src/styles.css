@@ -204,6 +204,9 @@ input[type='checkbox'] { width: 24px; height: 24px; min-height: 0; accent-color:
 @keyframes slide-up { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 .pop { animation: pop 0.35s ease-out both; }
 .slide-up { animation: slide-up 0.25s ease-out both; }
+/* A scrolling flex column whose parts never get squeezed (pictures keep their size, nothing overlaps). */
+.no-squeeze { display: flex; flex-direction: column; }
+.no-squeeze > * { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   .pop, .slide-up { animation: none; }
 }

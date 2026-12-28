@@ -1,7 +1,7 @@
 // Dev-only test page: /dev/round/newcomers
 // You + 0-4 bots on one team over the fake network. Each bot types a few
 // guesses into a random unanswered card (some wrong, Sarah variants, judged by the real
-// matcher), then taps Clear stage a few seconds after all four are named.
+// matcher), then taps Clear stage a few seconds after all five are named.
 // Controls: bots, bot speed, time cap, lag, put a bot offline, the live shared data, a matcher test box.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NetPlayer, RoundNet, RoundResult } from '../types';
@@ -15,10 +15,11 @@ const BOT_NAMES = ['Amy', 'Ben', 'Cy', 'Dee'];
 // The round's safety cap: keep the same as playMs in config/game.config.ts.
 const CAP_MS = 240_000;
 // What bots type: wrong names sometimes (another newcomer's name gets "try a different card"), then a right (or slightly misspelled) one.
-const WRONG = ['Rebekah', 'Leah', 'Mark', 'Peter', 'Bella', 'Abraham', 'John', 'Sarah', 'Isabella'];
+const WRONG = ['Rebekah', 'Leah', 'Mark', 'Peter', 'Bella', 'Abraham', 'John', 'Sarah', 'Su', 'Isabella'];
 const RIGHT: Record<string, string[]> = {
   sarah: ['Sarah', 'sara', 'Sarah L', 'Sarah Lin', 'sara poon', 'Sarah P', 'Sarh'],
   john: ['John', 'jon', 'Johm', 'John L'],
+  su: ['Su', 'sue', 'SU'],
   isabella: ['Isabella', 'Isabela', 'izabella', 'Isabell'],
 };
 

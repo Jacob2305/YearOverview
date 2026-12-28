@@ -17,6 +17,10 @@ export interface OverviewEntry {
   // stop's pop-up on the trail). The overview shows `gallery` in order:
   // 2, 3, 4, ... and picture 1 last.
   gallery?: string[];
+  // Optional crop focus for this stop's cropped pictures (the trail pop-up,
+  // host team cards, the host's photo strip): a CSS object-position, e.g.
+  // 'center 10%' shows more of the top. Missing = `overviewConfig.focus`.
+  focus?: string;
 }
 
 const photo = (id: string) => `/private-photos/overview/${id}.jpg`;
@@ -41,13 +45,15 @@ export const overviewConfig = {
     'new-faces': { photo: photo('new-faces') },
     'babies': { photo: photo('babies') },
     'newcomers': { photo: photo('newcomers') },
-    'new-goer': { photo: ev('p1.jpg'), gallery: [ev('p2.jpg'), ev('p3.jpg'), ev('p4.jpg'), ev('p1.jpg')] },
+    'new-goer': { photo: ev('p1.jpg'), focus: 'center 15%', gallery: [ev('p2.jpg'), ev('p3.jpg'), ev('p4.jpg'), ev('p1.jpg')] },
     'secret-angel': { photo: ev('sa1.jpg'), gallery: [ev('sa2.jpg'), ev('sa3.jpg'), ev('sa1.jpg')] },
   } as Record<string, OverviewEntry>,
   outro: {
     title: 'TODO: closing title',
     photo: photo('outro'),
   } as { title: string; photo: string; caption?: string },
+  // Default crop focus for cropped pictures: a bit above the middle, so faces show.
+  focus: 'center 25%',
   // Host slideshow: time per slide with "Auto" on.
   autoMs: 8000,
 };

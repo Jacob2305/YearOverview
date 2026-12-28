@@ -17,6 +17,7 @@ export interface RoomMeta {
   createdAt: number;
   seed: string;
   timerFactor: number; // 1 normally, smaller in /dev/simulate
+  personal?: boolean;  // a player's own room made on /play: one team, every stop open, the creator's phone is the host
 }
 
 /** Room-wide state. Each team's own progress is in TeamState. */
@@ -70,6 +71,7 @@ export interface Room {
   turns: Turns;
   passed: Record<string, Record<string, true>>; // teamId -> uids who passed this round
   passReq: Record<string, { from: string; at: number }>;
+  teamReq: Record<string, TeamRequest>;        // uid -> a player's "join this team" / "make a new team" tap in the lobby (the host engine applies it)
   subs: Record<string, Record<string, Submission>>; // roundId -> teamId -> submission
   adjust: Record<string, number>;              // teamId -> manual points
   leaders: Record<string, string>;             // teamId -> uid the host made team leader (host-only)
@@ -79,6 +81,12 @@ export interface Room {
   go: Record<string, string>;                  // uid -> step key they tapped (trail start / I'm ready / Continue)
   attempts: Record<string, Record<string, number>>; // teamId -> roundId -> last attempt started (so a stop played again gets clean multiplayer data)
   kept: Record<string, Record<string, Submission>>; // teamId -> roundId -> the score from before a replay (the better one counts; host-only)
+}
+
+/** Lobby: a player picks their own team. `want` = a team id, or 'new' = make a new team (they lead it). */
+export interface TeamRequest {
+  want: string;
+  at: number;
 }
 
 /** A team's saved results for one round. Replay does not clear these. */
@@ -100,6 +108,7 @@ export function normalizeRoom(raw: any): Room | null {
     turns: raw.turns ?? {},
     passed: raw.passed ?? {},
     passReq: raw.passReq ?? {},
+    teamReq: raw.teamReq ?? {},
     subs: raw.subs ?? {},
     adjust: raw.adjust ?? {},
     leaders: raw.leaders ?? {},

@@ -5,6 +5,7 @@
 // "Right" of seat i is i+1, "left" is i-1 (wrapping around the circle).
 // People are numbered 0..P-1 in their starting seat order; each holds the
 // secret name of another person (names[p] = index of that person's real name).
+// A person keeps their secret name all game, wherever they sit.
 import { makeRng, type Rng } from '../../../ui/rng';
 import type { Team } from '../content';
 
@@ -19,7 +20,38 @@ export interface CouchSetup {
   start: CouchState;
 }
 
-export interface CouchConfig { people: number; couchSize: number }
+/** One person in a fixed circle (content.couch.circle): their name, colour and the secret name they start with. */
+export interface CircleSeat { name: string; team: Team; secretName: string }
+
+export interface CouchConfig {
+  people: number;
+  couchSize: number;
+  namePool?: readonly string[];
+  circle?: readonly CircleSeat[]; // fixed circle: the same people, seats and secret names every game
+}
+
+/**
+ * The fixed circle from the config, or null if it is missing or broken
+ * (a name not in the pool, a secret name nobody has, someone holding their own name).
+ */
+export function fixedSetup(cfg: CouchConfig): CouchSetup | null {
+  const circle = cfg.circle, pool = cfg.namePool;
+  if (!circle?.length || !pool) return null;
+  const idx = circle.map((p) => pool.indexOf(p.name));
+  const names = circle.map((p) => circle.findIndex((q) => q.name === p.secretName));
+  const ok = idx.every((i) => i >= 0)
+    && new Set(idx).size === idx.length
+    && names.every((n, p) => n >= 0 && n !== p)
+    && new Set(names).size === names.length;
+  if (!ok) return null;
+  const seats: number[] = [];
+  for (let p = 0; p < circle.length; p++) {
+    if (p === cfg.couchSize) seats.push(-1); // the empty seat: right of the couch
+    seats.push(p);
+  }
+  if (seats.length === circle.length) seats.push(-1);
+  return { pool: idx, teams: circle.map((p) => p.team), start: { seats, names } };
+}
 
 /** A random order of 0..n-1 where nobody keeps their own number (nobody has their own name). */
 export function derangement(n: number, rng: Rng): number[] {
@@ -31,8 +63,15 @@ export function derangement(n: number, rng: Rng): number[] {
   }
 }
 
-/** The circle for one phone: who sits where, their teams and secret names. Same seed = same circle. */
+/**
+ * The circle for one phone: who sits where, their teams and secret names.
+ * A fixed circle in the config (content.couch.circle) always wins, so it never
+ * changes between teams, rooms or replays. Without one: same seed = same circle.
+ */
 export function makeSetup(seed: string, poolSize: number, cfg: CouchConfig): CouchSetup {
+  const fixed = fixedSetup(cfg);
+  if (fixed) return fixed;
+  if (cfg.circle?.length) console.warn('[ywc] content.couch.circle is broken (unknown name, missing secret name, or someone holds their own name): using a random circle');
   const rng = makeRng(`${seed}:couch`);
   const people = Math.min(cfg.people, poolSize);
   const pool = rng.shuffle(Array.from({ length: poolSize }, (_, i) => i)).slice(0, people);
@@ -62,9 +101,10 @@ export type MoveResult =
   | { ok: true; next: CouchState; caller: number; mover: number; from: number; to: number };
 
 /**
- * The caller calls secret name `name`: its holder moves into the empty seat,
- * then the caller and the mover swap secret names (the caller now has the
- * called name, the mover gets the caller's old one).
+ * The caller calls secret name `name`: its holder moves into the empty seat.
+ * Secret names belong to the PERSON, not the seat, and never change during the
+ * game (owner 2026-12-27): if Jacob's secret name is "Andrew", he is still
+ * "Andrew" after he moves.
  */
 export function callName(s: CouchState, name: number): MoveResult {
   const caller = callerOf(s);
@@ -76,10 +116,7 @@ export function callName(s: CouchState, name: number): MoveResult {
   const seats = [...s.seats];
   seats[to] = mover;
   seats[from] = -1;
-  const names = [...s.names];
-  names[caller] = name;
-  names[mover] = s.names[caller];
-  return { ok: true, next: { seats, names }, caller, mover, from, to };
+  return { ok: true, next: { seats, names: s.names }, caller, mover, from, to };
 }
 
 /** Team letters by seat, '.' for the empty seat, e.g. "rbrb.rbrbrb". */

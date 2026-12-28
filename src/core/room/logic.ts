@@ -102,7 +102,9 @@ export type StopStatus = 'done' | 'current' | 'locked';
  * A stop on a team's trail (index into the plan): done (✓, can be opened
  * again), current (the next one to play) or locked (finish the current one first).
  */
-export function stopStatus(ts: TeamState | undefined, index: number): StopStatus {
+export function stopStatus(ts: TeamState | undefined, index: number, scored?: Set<number>): StopStatus {
+  // Personal room (scored given): every stop is open; done once the team has a score for it.
+  if (scored) return scored.has(index) ? 'done' : 'current';
   if (!ts) return index === 0 ? 'current' : 'locked';
   if (ts.returnTo != null) return index < ts.returnTo ? 'done' : index === ts.returnTo ? 'current' : 'locked'; // replaying an old stop
   if (ts.phase === 'done' || index < ts.roundIndex) return 'done';
@@ -123,6 +125,19 @@ export function stopStatus(ts: TeamState | undefined, index: number): StopStatus
 export function stepKey(ts: TeamState | undefined): string | null {
   if (!ts || (ts.phase !== 'trail' && ts.phase !== 'intro' && ts.phase !== 'results')) return null;
   return `${ts.roundId}:${ts.attempt}:${ts.phase}`;
+}
+
+/** What the leader's phone writes to go/{uid} to take the team back to the roadmap mid-stop (intro or playing). */
+export function backKey(ts: TeamState | undefined): string | null {
+  if (!ts || (ts.phase !== 'intro' && ts.phase !== 'playing')) return null;
+  return `back:${ts.roundId}:${ts.attempt}`;
+}
+
+/** The acting leader asked to leave the current stop and go back to the roadmap. */
+export function leaderWantsBack(room: Room, teamId: string): boolean {
+  const key = backKey(room.teamState[teamId]);
+  const leader = actingLeader(room, teamId);
+  return key != null && !!leader && room.go[leader] === key;
 }
 
 /** Has the acting leader tapped for the team's current step? */
@@ -174,6 +189,7 @@ export function buildShuffleTeams(
 
 /** Late joiners (no team yet) go to the smallest team. */
 export function buildAssignLateJoiners(room: Room): Updates | null {
+  if (room.state.phase === 'lobby') return null; // in the lobby, players pick their own team
   const teams = teamIds(room).map((id) => room.teams[id]);
   if (!teams.length) return null;
   let assign = room.assign;
@@ -265,6 +281,35 @@ function finishReplay(room: Room, teamId: string): Updates {
   return u;
 }
 
+// ---------- personal rooms (a player's own room from /play) ----------
+// One team; the creator's phone is the host (it runs the engine) and leads the team.
+// Every stop is open: the leader can start any stop in any order (it uses the replay
+// flow: play it, then back to the trail); a stop counts as done once it has a score.
+
+export const isPersonal = (room: Room) => !!room.meta.personal;
+
+/** Plan indexes of the stops this team has a final score for (personal rooms show these as done). */
+export function scoredStops(room: Room, plan: PlannedRound[], teamId: string): Set<number> {
+  const subs = countedSubs(room);
+  return new Set(plan.flatMap((r, i) => (subs[r.slot.id]?.[teamId]?.done ? [i] : [])));
+}
+
+/** The first stop from `from` on without a score (plan.length = none left). */
+function nextUnscored(room: Room, plan: PlannedRound[], teamId: string, from: number): number {
+  const scored = scoredStops(room, plan, teamId);
+  let i = Math.max(0, from);
+  while (i < plan.length && scored.has(i)) i++;
+  return i;
+}
+
+/** The creator joined their personal room: one team with them as leader, then straight onto the trail. */
+export function buildStartPersonalRoom(room: Room, plan: PlannedRound[], uid: string, style: { name: string; color: string; symbol: string }): Updates {
+  if (room.state.phase !== 'lobby' || !room.players[uid]) return {};
+  const team = { id: 't1', ...style };
+  const withTeam: Room = { ...room, teams: { t1: team }, assign: { ...room.assign, [uid]: 't1' } };
+  return { 'teams/t1': team, [`assign/${uid}`]: 't1', 'leaders/t1': uid, ...buildStartGame(withTeam, plan) };
+}
+
 // ---------- replaying a stop the team already did ----------
 
 /** What the leader's phone writes to go/{uid} to play stop `roundId` again (changes once it starts). */
@@ -279,7 +324,8 @@ export function replayRequest(room: Room, plan: PlannedRound[], teamId: string):
   const tap = leader ? room.go[leader] : undefined;
   if (!ts || (ts.phase !== 'trail' && ts.phase !== 'done') || !tap?.startsWith('replay:')) return null;
   const i = plan.findIndex((r) => tap === replayKey(room, teamId, r.slot.id));
-  return i >= 0 && stopStatus(ts, i) === 'done' ? i : null;
+  // Personal rooms: any stop can be started from the trail (every stop is open).
+  return i >= 0 && (isPersonal(room) || stopStatus(ts, i) === 'done') ? i : null;
 }
 
 /**
@@ -338,6 +384,7 @@ export function buildTeamDone(plan: PlannedRound[], teamId: string): Updates {
 
 /** A team's place at stop `i`: on the trail there, or done after the last stop. */
 function trailOrDone(room: Room, plan: PlannedRound[], teamId: string, i: number): Updates {
+  if (isPersonal(room)) i = nextUnscored(room, plan, teamId, i); // stops played out of order are skipped
   return i < plan.length
     ? buildTeamTrail(plan, teamId, i, nextAttempt(room, teamId, plan[i].slot.id))
     : buildTeamDone(plan, teamId);
@@ -403,9 +450,11 @@ export function buildTeamAuto(
       return leaderTapped(room, teamId) ? buildTeamNext(room, plan, teamId, now) : null;
     }
     case 'intro':
-      // Everyone is ready and the leader pressed Start.
+      // The leader took the team back to the roadmap, or everyone is ready and the leader pressed Start.
+      if (leaderWantsBack(room, teamId)) return buildBackToTrail(room, plan, teamId);
       return teamTaps(room, teamId).all ? buildTeamNext(room, plan, teamId, now) : null;
     case 'playing': {
+      if (leaderWantsBack(room, teamId)) return buildBackToTrail(room, plan, teamId); // leader: "Back to roadmap"
       const timeUp = ts.endsAt != null && now >= ts.endsAt + opts.graceMs;
       return timeUp || (teamRoundDone(room, teamId) && opts.scoreInLongEnough)
         ? buildTeamNext(room, plan, teamId, now)
@@ -665,7 +714,7 @@ export function buildResetToLobby(): Updates {
   return {
     'state/phase': 'lobby', 'state/paused': null,
     teamState: null, subs: null, stats: null, adjust: null, holders: null, turns: null,
-    passed: null, passReq: null, go: null, attempts: null, kept: null,
+    passed: null, passReq: null, teamReq: null, go: null, attempts: null, kept: null,
   };
 }
 
@@ -684,7 +733,7 @@ export function buildSetTimerFactor(factor: number): Updates {
 export function buildKickPlayer(room: Room, uid: string, passCountsAsTurn: boolean): Updates {
   const u: Updates = {
     [`players/${uid}`]: null, [`assign/${uid}`]: null, [`go/${uid}`]: null,
-    [`ready/${uid}`]: null, [`turns/${uid}`]: null,
+    [`ready/${uid}`]: null, [`turns/${uid}`]: null, [`teamReq/${uid}`]: null,
   };
   const team = teamOf(room, uid);
   if (team && room.leaders[team] === uid) u[`leaders/${team}`] = null;
@@ -723,6 +772,49 @@ export function buildAddTeam(room: Room, styles: { name: string; color: string; 
   const used = new Set(ids.map((id) => room.teams[id].name));
   const style = styles.find((s) => !used.has(s.name)) ?? { name: `Team ${n}`, color: '#999999', symbol: String(n) };
   return { [`teams/t${n}`]: { id: `t${n}`, ...style } };
+}
+
+/**
+ * Lobby: apply the players' own team picks (teamReq). Join = move onto that
+ * team; 'new' = make the next team from the config and lead it (nothing
+ * happens if they are already alone on a team, or every config team is used).
+ * A team left empty by a move is removed. Every request is cleared.
+ */
+export function buildTeamRequests(room: Room, styles: { name: string; color: string; symbol: string }[]): Updates | null {
+  const uids = Object.keys(room.teamReq);
+  if (!uids.length) return null;
+  const u: Updates = {};
+  // Work on a copy, so several requests in one go see each other.
+  const work: Room = { ...room, teams: { ...room.teams }, assign: { ...room.assign } };
+  for (const uid of uids.sort((a, b) => (room.teamReq[a]?.at ?? 0) - (room.teamReq[b]?.at ?? 0))) {
+    u[`teamReq/${uid}`] = null;
+    const want = room.teamReq[uid]?.want;
+    if (room.state.phase !== 'lobby' || !work.players[uid] || !want) continue;
+    const old = teamOf(work, uid);
+    let to: string | null = null;
+    if (want === 'new') {
+      const alone = old != null && membersOfTeam(work, old).length === 1;
+      if (alone || teamIds(work).length >= styles.length) continue;
+      const added = buildAddTeam(work, styles);
+      const [path, info] = Object.entries(added)[0];
+      to = path.slice('teams/'.length);
+      work.teams[to] = info as Room['teams'][string];
+      u[path] = info;
+      u[`leaders/${to}`] = uid;
+    } else if (work.teams[want] && want !== old) {
+      to = want;
+    }
+    if (!to) continue;
+    work.assign[uid] = to;
+    u[`assign/${uid}`] = to;
+    // The team they left is empty now: remove it.
+    if (old && membersOfTeam(work, old).length === 0) {
+      delete work.teams[old];
+      u[`teams/${old}`] = null;
+      u[`leaders/${old}`] = null;
+    }
+  }
+  return u;
 }
 
 /** Host: delete a team with nobody on it. Returns {} if it still has players. */

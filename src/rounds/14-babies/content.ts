@@ -9,6 +9,7 @@ export interface Baby {
   accept: string[]; // spellings that count (case and spaces ignored)
   photoBefore: string; // shown until the box is answered
   photoAfter: string; // shown once it is answered
+  hint?: string; // shown under the box when "💡 Hint" is tapped (free, no points off)
 }
 
 export const content = {
@@ -17,8 +18,10 @@ export const content = {
   question: 'Who are the babies that joined us this year?',
   // Left box first, then right box.
   babies: [
-    { id: 'cedar', name: 'Cedar', accept: ['Cedar'], photoBefore: '/private-photos/cedar_1.jpg', photoAfter: '/private-photos/cedar_2.png' },
-    { id: 'elliot', name: 'Elliot', accept: ['Elliot', 'Elliott', 'Eliot', 'Eliott'], photoBefore: '/private-photos/elliot_1.jpg', photoAfter: '/private-photos/elliot_2.png' },
+    { id: 'cedar', name: 'Cedar', accept: ['Cedar'], photoBefore: '/private-photos/cedar_1.jpg', photoAfter: '/private-photos/cedar_2.png',
+      hint: 'Type of wood in 2 Samuel 5:11' },
+    { id: 'elliot', name: 'Elliot', accept: ['Elliot', 'Elliott', 'Eliot', 'Eliott'], photoBefore: '/private-photos/elliot_1.jpg', photoAfter: '/private-photos/elliot_2.png',
+      hint: 'root name Elijah/Elisha' },
   ] as Baby[],
   pointsPerBaby: 50, // score = this × babies named (capped at 100)
   // Small typos allowed: 1 wrong/missing/extra letter for names of this many letters or more.
@@ -26,6 +29,7 @@ export const content = {
   text: {
     placeholder: 'Name…',
     check: 'Check',
+    hint: '💡 Hint', // the button under each box (only for babies with a hint)
     wrong: 'Not quite, try again!',
     empty: 'Type a name first.',
     otherBox: "That's the other baby! 👉 Try the other box.",

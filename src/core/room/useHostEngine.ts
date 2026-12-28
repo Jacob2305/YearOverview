@@ -1,7 +1,7 @@
 // Runs on the host's screen only. Moves every team along on its own
 // (leader tapped the stop on the trail -> intro, all tapped "I'm ready" ->
 // play, time up / score in -> results, all tapped "Continue" -> trail at the
-// next stop, or done), handles "pass" requests, puts late joiners on teams,
+// next stop, or done), applies players' own team picks in the lobby, handles "pass" requests, puts late joiners on teams,
 // keeps a scoring phone online in everyone-plays rounds, and ends the game
 // (scores + Year Overview) once every team is done.
 import { useEffect, useRef } from 'react';
@@ -12,7 +12,7 @@ import type { PlannedRound } from '../plan';
 import { serverNow } from '../timer';
 import { applyUpdates } from './api';
 import {
-  activeTeamIds, allTeamsDone, buildAssignLateJoiners, buildEndGame, buildPass, buildReplayAfterEnd, buildReporterFailover,
+  activeTeamIds, allTeamsDone, buildAssignLateJoiners, buildTeamRequests, buildEndGame, buildPass, buildReplayAfterEnd, buildReporterFailover,
   buildTeamAuto, teamRoundDone,
 } from './logic';
 import type { Room } from './types';
@@ -49,7 +49,8 @@ export function useHostEngine(db: Database, code: string | null, room: Room | nu
         for (const teamId of Object.keys(r.passReq)) {
           await applyUpdates(db, code, buildPass(r, teamId, teamsConfig.rotation.passCountsAsTurn));
         }
-        // 2. Late joiners go to the smallest team
+        // 2. Lobby: players picking their own team; in the game, late joiners go to the smallest team
+        await applyUpdates(db, code, buildTeamRequests(r, teamsConfig.teams));
         await applyUpdates(db, code, buildAssignLateJoiners(r));
         // 3. Everyone-plays rounds: the scoring phone went offline -> pick another
         await applyUpdates(db, code, buildReporterFailover(r, plan));

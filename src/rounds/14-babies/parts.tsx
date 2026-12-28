@@ -56,6 +56,9 @@ export const css = `
 .bb-box { flex: 1; min-width: 0; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
 .bb-input { width: 100%; min-width: 0; min-height: 52px; font-size: 18px; color: #111; padding: 8px 10px; }
 .bb-check { width: 100%; min-height: 52px; font-size: 18px; padding: 8px 10px; }
+.bb-hint-btn { width: 100%; min-height: 48px; font-size: 16px; padding: 6px 8px; }
+.bb-hint { padding: 6px 8px; border-radius: 12px; background: #fff4b8; border: 2px dashed var(--ink); font-size: 16px; font-weight: 700;
+  text-align: center; overflow-wrap: anywhere; }
 .bb-msg { padding: 6px 8px; border-radius: 12px; background: #ffe6e6; border: 2px solid var(--bad); font-size: 16px; font-weight: 800;
   text-align: center; overflow-wrap: anywhere; }
 .bb-badge { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border-radius: 999px; background: #7fe0a0;

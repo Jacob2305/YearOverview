@@ -66,6 +66,16 @@
           }
         },
 
+        "teamReq": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($code).child('players').child($uid).exists() && root.child('rooms').child($code).child('state/phase').val() === 'lobby'",
+            ".validate": "newData.hasChildren(['want', 'at'])",
+            "want": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12" },
+            "at": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+
         "ready": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('meta').exists()",

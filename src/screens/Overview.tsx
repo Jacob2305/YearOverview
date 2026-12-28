@@ -70,7 +70,7 @@ export function PhotoSlot({ src, big, photos }: { src: string; big?: boolean; ph
     <>
       <button
         type="button" onClick={() => setOpen(true)} aria-label="Open the photo"
-        style={{ ...box, padding: 0, minHeight: 0, display: 'block', cursor: 'zoom-in', boxShadow: 'none' }}
+        style={{ ...box, padding: 0, display: 'block', cursor: 'zoom-in', boxShadow: 'none', flexShrink: 0 }}
       >
         {big && <img src={src} alt="" aria-hidden style={{ ...fill, objectFit: 'cover', filter: 'blur(28px) brightness(0.55)', transform: 'scale(1.15)' }} />}
         <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} style={{ ...fill, objectFit: 'contain' }} />
@@ -171,7 +171,7 @@ function SlideBody({ slide, room, big }: { slide: Slide; room: Room; big?: boole
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.9fr) minmax(360px, 1fr)', gap: 28, height: '100%' }}>
       <div key={slide.photo} className="pop" style={{ minHeight: 0 }}><PhotoSlot src={slide.photos[slide.photo]} photos={slide.photos} big /></div>
-      <div style={{ display: 'grid', gap: 12, alignContent: 'start', minHeight: 0, overflowY: 'auto', paddingBottom: 6 }}>
+      <div className="no-squeeze" style={{ gap: 12, minHeight: 0, overflowY: 'auto', paddingBottom: 6 }}>
         {pill}
         <div style={{ fontSize: 48, fontWeight: 900, lineHeight: 1.05 }}>{r.slot.stop}</div>
         {entry.caption && <div style={{ fontSize: 24 }}>{entry.caption}</div>}
@@ -183,7 +183,7 @@ function SlideBody({ slide, room, big }: { slide: Slide; room: Room; big?: boole
                 <img
                   key={k} src={src} alt="" loading="lazy" decoding="async"
                   onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-                  style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', borderRadius: 10, border: k === slide.photo ? '4px solid var(--grape)' : '2px solid var(--ink)', opacity: k === slide.photo ? 1 : 0.6 }}
+                  style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', objectPosition: entry.focus ?? overviewConfig.focus, display: 'block', borderRadius: 10, border: k === slide.photo ? '4px solid var(--grape)' : '2px solid var(--ink)', opacity: k === slide.photo ? 1 : 0.6 }}
                 />
               ))}
             </div>

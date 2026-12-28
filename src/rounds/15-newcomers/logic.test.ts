@@ -28,6 +28,12 @@ describe('answer matching', () => {
     for (const g of ['John', 'jon', 'Johm', 'john l', 'JOHN!']) expect(judge(g, 'john', content), g).toBe('right');
     for (const g of ['Isabella', 'Isabela', 'Izabella', 'isabell', 'Isabellla']) expect(judge(g, 'isabella', content), g).toBe('right');
   });
+  it('Su also takes Sue (the blanked word), but no typos on a short name', () => {
+    for (const g of ['Su', 'su', 'SU', 'Sue', 'sue', 'Su L', 'Sue Lin']) expect(judge(g, 'su', content), g).toBe('right');
+    for (const g of ['S', 'Sun', 'Suzy', 'Sun Lee']) expect(judge(g, 'su', content), g).toBe('wrong');
+    expect(judge('Su', 'john', content)).toBe('otherCard');
+    expect(judge('Sarah', 'su', content)).toBe('otherCard');
+  });
   it('rejects other names', () => {
     for (const g of ['Rebekah', 'Leah', 'Abraham', 'Bella', 'Mark', 'Jo', 'Sam']) {
       for (const n of content.newcomers) expect(judge(g, n.id, content), `${g} in ${n.id}`).toBe('wrong');
@@ -68,7 +74,15 @@ describe('verse blanking', () => {
   it('the two Sarah cards use different verses; Isabella has the plain clue', () => {
     expect(card('sarah1').verse!.ref).not.toBe(card('sarah2').verse!.ref);
     expect(card('isabella').verse).toBeUndefined();
-    expect(card('isabella').clue).toBe('Process of elimination :)');
+    expect(card('isabella').clue).toBe("rhymes with 'acapella', sounds like bisabella");
+  });
+  it("Su's verse blanks \"sue\" only", () => {
+    expect(blankVerse(card('su').verse!.text, card('su'), '____'))
+      .toBe('If anyone wants to ____ you and take away your tunic, let him have your cloak also.');
+  });
+  it('five cards, worth 100 together', () => {
+    expect(content.newcomers.map((n) => n.id)).toEqual(['sarah1', 'john', 'sarah2', 'su', 'isabella']);
+    expect(content.newcomers.length * content.pointsPerNewcomer).toBe(100);
   });
 });
 
@@ -77,14 +91,14 @@ describe('team status and score', () => {
     const s = teamStatus({}, team, content.newcomers);
     expect(s.solvedCount).toBe(0);
     expect(s.allSolved).toBe(false);
-    expect(progressNote(s, 4, content)).toBe('0/4 named');
+    expect(progressNote(s, 5, content)).toBe('0/5 named');
     expect(resultFor(s, content).score).toBe(0);
   });
-  it('25 per newcomer, partial score on time up', () => {
+  it('20 per newcomer, partial score on time up', () => {
     const s = teamStatus({ [solvedKey('sarah1')]: { by: 'Amy' }, [solvedKey('john')]: { by: 'Ben' } }, team, content.newcomers);
     expect(s.solved.sarah1.by).toBe('Amy');
-    expect(progressNote(s, 4, content)).toBe('2/4 named');
-    expect(resultFor(s, content)).toMatchObject({ score: 50, detail: '2/4 named', stats: { named: 2 } });
+    expect(progressNote(s, 5, content)).toBe('2/5 named');
+    expect(resultFor(s, content)).toMatchObject({ score: 40, detail: '2/5 named', stats: { named: 2 } });
   });
   it('all named: clearing counts only online players; done when all online cleared', () => {
     const allNamed = Object.fromEntries(content.newcomers.map((n) => [solvedKey(n.id), { by: 'Amy' }]));
@@ -92,17 +106,23 @@ describe('team status and score', () => {
     expect(s.allSolved).toBe(true);
     expect(s.clearedIds).toEqual(['a']);
     expect(s.allCleared).toBe(false);
-    expect(progressNote(s, 4, content)).toBe('Clearing 1/3');
+    expect(progressNote(s, 5, content)).toBe('Clearing 1/3');
     s = teamStatus({ ...allNamed, [clearKey('a')]: true, [clearKey('b')]: true, [clearKey('c')]: true }, team, content.newcomers);
     expect(s.allCleared).toBe(true);
     expect(resultFor(s, content).score).toBe(100);
+  });
+  it('four of five named is not done yet', () => {
+    const four = Object.fromEntries(content.newcomers.filter((n) => n.id !== 'su').map((n) => [solvedKey(n.id), { by: 'Amy' }]));
+    const s = teamStatus(four, team, content.newcomers);
+    expect(s.allSolved).toBe(false);
+    expect(resultFor(s, content)).toMatchObject({ score: 80, detail: '4/5 named' });
   });
   it('nobody online is never "all cleared"', () => {
     expect(teamStatus({}, [{ id: 'a', name: 'A', connected: false }], content.newcomers).allCleared).toBe(false);
   });
   it('score is capped at 100', () => {
-    expect(scoreFor(5, 25)).toBe(100);
-    expect(scoreFor(3, 25)).toBe(75);
+    expect(scoreFor(6, 20)).toBe(100);
+    expect(scoreFor(3, 20)).toBe(60);
   });
 });
 

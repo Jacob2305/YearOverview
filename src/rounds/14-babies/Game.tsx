@@ -95,13 +95,14 @@ export function Game({ content: c, timeLeftMs, onProgress, onFinish, net: givenN
   );
 }
 
-/** One baby: photo, then either the text box + Check, or the name with ✓. */
+/** One baby: photo, then either the text box + Check (+ 💡 Hint), or the name with ✓. */
 function BabyBox({ c, baby, solved, disabled, onRight }: {
   c: BabiesContent; baby: Baby; solved?: Solved; disabled: boolean; onRight: () => void;
 }) {
   const [draft, setDraft] = useState('');
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [tries, setTries] = useState(0); // replays the shake on every wrong guess
+  const [showHint, setShowHint] = useState(false); // per phone, free
 
   const check = (e: FormEvent) => {
     e.preventDefault();
@@ -135,6 +136,9 @@ function BabyBox({ c, baby, solved, disabled, onRight }: {
             aria-label={c.question} autoCapitalize="words" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="done" />
           <button className="bb-check" type="submit" disabled={disabled}>{c.text.check}</button>
           {message && <div key={tries} role="alert" className="bb-msg">❌ {message}</div>}
+          {baby.hint && (showHint
+            ? <div role="status" className="bb-hint">💡 {baby.hint}</div>
+            : <button type="button" className="secondary bb-hint-btn" disabled={disabled} onClick={() => setShowHint(true)}>{c.text.hint}</button>)}
         </form>
       )}
     </div>

@@ -120,7 +120,7 @@ export interface StopRecap { score?: number; detail?: string; awards?: string[];
  * current stop shows `current` (the leader's Start button or a waiting line),
  * later stops are locked. Scrolls to the current stop by itself.
  */
-export function PhoneTrack({ plan, ts, team, recap, current, replay, header, autoOpen }: {
+export function PhoneTrack({ plan, ts, team, recap, current, replay, header, autoOpen, scored, startOther }: {
   plan: PlannedRound[];
   ts: TeamState | undefined;
   team?: TeamInfo;
@@ -129,6 +129,8 @@ export function PhoneTrack({ plan, ts, team, recap, current, replay, header, aut
   replay?: (index: number) => ReactNode;  // inside a done stop's pop-up ("Play again")
   header?: ReactNode;                     // card above the trail
   autoOpen?: boolean;                     // open the current stop's pop-up when the team arrives there
+  scored?: Set<number>;                   // personal room: every stop is open, these (plan indexes) are done
+  startOther?: (index: number) => ReactNode; // personal room: inside an open stop's pop-up that is not the current one
 }) {
   const steps = trackSteps(plan);
   const here = teamStepIndex(ts, plan.length);
@@ -145,11 +147,11 @@ export function PhoneTrack({ plan, ts, team, recap, current, replay, header, aut
   };
   useEffect(() => { scrollTo(here); }, [here, ts?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Arriving at a new stop: open its pop-up once.
+  // Arriving at a new stop: open its pop-up once (also when autoOpen turns on, e.g. after the welcome pop-up).
   const arrivedAt = ts?.phase === 'trail' ? `${ts.roundId}:${ts.roundIndex}` : null;
   useEffect(() => {
     if (autoOpen && arrivedAt && ts) setOpen(ts.roundIndex);
-  }, [arrivedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [arrivedAt, autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const show = (i: number | null) => {
     setOpen(i);
@@ -188,7 +190,7 @@ export function PhoneTrack({ plan, ts, team, recap, current, replay, header, aut
         {steps.map((st, i) => {
           const isMarker = !st.round;
           const index = i - 1; // plan index
-          const status: StopStatus | 'marker' = isMarker ? 'marker' : stopStatus(ts, index);
+          const status: StopStatus | 'marker' = isMarker ? 'marker' : stopStatus(ts, index, scored);
           const isHere = i === here;
           const dot = phoneDot(i, st.side);
           const roadX = phoneRoadX(i);
@@ -264,6 +266,8 @@ export function PhoneTrack({ plan, ts, team, recap, current, replay, header, aut
           recap={recap}
           current={current}
           replay={replay}
+          scored={scored}
+          startOther={startOther}
           onClose={() => setOpen(null)}
           onMove={(d) => show(Math.max(0, Math.min(plan.length - 1, open + d)))}
         />
@@ -273,13 +277,14 @@ export function PhoneTrack({ plan, ts, team, recap, current, replay, header, aut
 }
 
 /** A stop's pop-up: month, name, blurb, and the team's result or what to do next. */
-function StopPopup({ plan, index, ts, recap, current, replay, onClose, onMove }: {
+function StopPopup({ plan, index, ts, recap, current, replay, scored, startOther, onClose, onMove }: {
   plan: PlannedRound[]; index: number; ts: TeamState | undefined;
   recap: (roundId: string) => StopRecap; current?: ReactNode; replay?: (index: number) => ReactNode;
+  scored?: Set<number>; startOther?: (index: number) => ReactNode;
   onClose: () => void; onMove: (delta: number) => void;
 }) {
   const r = plan[index];
-  const status = stopStatus(ts, index);
+  const status = stopStatus(ts, index, scored);
   const month = trackConfig.months[r.slot.id] ?? '';
   const season = seasonOf(month);
   const currentStop = ts && ts.phase !== 'done' ? plan[ts.roundIndex] : plan[0];
@@ -290,7 +295,7 @@ function StopPopup({ plan, index, ts, recap, current, replay, onClose, onMove }:
     <div
       role="dialog"
       aria-label={`${r.slot.stop} details`}
-      className="pop"
+      className="pop no-squeeze" // a column that never squeezes its parts: too tall = it scrolls, the photo keeps its size
       onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; }}
       onPointerUp={(e) => {
         const s = swipe.current;
@@ -305,7 +310,7 @@ function StopPopup({ plan, index, ts, recap, current, replay, onClose, onMove }:
         background: '#fff', border: '3px solid var(--ink)', borderBottom: 'none', borderTop: `8px solid ${season.pill}`,
         borderRadius: '24px 24px 0 0', boxShadow: '0 -2px 28px #0005',
         padding: '12px calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left))',
-        display: 'grid', gap: 10, touchAction: 'pan-y',
+        gap: 10, touchAction: 'pan-y',
       }}
     >
       <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'nowrap' }}>
@@ -319,7 +324,7 @@ function StopPopup({ plan, index, ts, recap, current, replay, onClose, onMove }:
       </div>
       {/* Main events have a display picture (locked stops show it too, greyed, as a teaser). */}
       {overviewConfig.rounds[r.slot.id]?.gallery && (
-        <StopPhoto key={r.slot.id} src={overviewConfig.rounds[r.slot.id].photo} photos={overviewConfig.rounds[r.slot.id].gallery} locked={status === 'locked'} />
+        <StopPhoto key={r.slot.id} src={overviewConfig.rounds[r.slot.id].photo} photos={overviewConfig.rounds[r.slot.id].gallery} focus={overviewConfig.rounds[r.slot.id].focus} locked={status === 'locked'} />
       )}
       <div>
         <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.15 }}>
@@ -348,7 +353,7 @@ function StopPopup({ plan, index, ts, recap, current, replay, onClose, onMove }:
           {rec.awards?.map((a, k) => <span key={k} style={{ fontSize: 16 }}>🏅 {a}</span>)}
         </div>
       )}
-      {status === 'current' && current}
+      {status === 'current' && (startOther && index !== ts?.roundIndex ? startOther(index) : current)}
       {status === 'done' && replay?.(index)}
 
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
@@ -360,7 +365,7 @@ function StopPopup({ plan, index, ts, recap, current, replay, onClose, onMove }:
 }
 
 /** A stop's display picture in its pop-up: cropped to 16:9, hidden if the file is missing. Tap = full-screen photo roll (not on locked stops). */
-function StopPhoto({ src, photos, locked }: { src: string; photos?: string[]; locked: boolean }) {
+function StopPhoto({ src, photos, focus, locked }: { src: string; photos?: string[]; focus?: string; locked: boolean }) {
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   if (failed) return null;
@@ -369,12 +374,12 @@ function StopPhoto({ src, photos, locked }: { src: string; photos?: string[]; lo
     <>
       <button
         type="button" disabled={locked} onClick={() => setOpen(true)} aria-label="Open the photos"
-        style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', maxHeight: 'min(190px, 26dvh)', minHeight: 0, padding: 0, borderRadius: 16, border: '3px solid var(--ink)',
+        style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', maxHeight: 'min(190px, 26dvh)', flexShrink: 0, padding: 0, borderRadius: 16, border: '3px solid var(--ink)',
           overflow: 'hidden', background: '#2b2118', boxShadow: 'none', display: 'block', cursor: locked ? 'default' : 'zoom-in', opacity: 1 }}
       >
         <img
           src={src} alt="" decoding="async" onError={() => setFailed(true)}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', filter: locked ? 'grayscale(0.7) brightness(0.85)' : undefined }}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: focus ?? overviewConfig.focus, display: 'block', filter: locked ? 'grayscale(0.7) brightness(0.85)' : undefined }}
         />
         {locked
           ? <span className="pill" style={{ position: 'absolute', right: 8, bottom: 8, fontSize: 16 }}>🔒 Coming up</span>

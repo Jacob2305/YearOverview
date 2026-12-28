@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { makeRng } from '../../../ui/rng';
 import { content, type Team } from '../content';
 import {
-  bestCall, callerOf, callerSeat, callName, colorsOf, couchCount, derangement, emptySeat, isWon, leftOf, makeSetup,
+  bestCall, callerOf, callerSeat, callName, colorsOf, couchCount, derangement, emptySeat, fixedSetup, isWon, leftOf, makeSetup,
   minTurns, solve, type CouchState,
 } from './couch';
 
-const cfg = content.couch;
+const cfg = { ...content.couch, circle: undefined }; // the random circle (the rules tests use many)
 const setup = (seed: string) => makeSetup(seed, cfg.namePool.length, cfg);
 
 describe('4 on a Couch rules', () => {
@@ -44,7 +44,7 @@ describe('4 on a Couch rules', () => {
     expect(callerOf(s)).toBe(9);
   });
 
-  it('a call moves the name holder into the empty seat and swaps names with the caller', () => {
+  it('a call moves the name holder into the empty seat; everyone keeps their secret name', () => {
     const s = setup('move').start; // empty at 4, caller = person in seat 3
     const caller = callerOf(s);
     const name = s.names[7]; // person 7's secret name
@@ -54,11 +54,8 @@ describe('4 on a Couch rules', () => {
     expect(r.to).toBe(4);
     expect(r.next.seats[4]).toBe(7);
     expect(r.next.seats[r.from]).toBe(-1);
-    expect(r.next.names[caller]).toBe(name);
-    expect(r.next.names[7]).toBe(s.names[caller]);
-    // everyone else keeps their name, and names stay a permutation
-    r.next.names.forEach((v, p) => { if (p !== caller && p !== 7) expect(v).toBe(s.names[p]); });
-    expect([...r.next.names].sort((a, b) => a - b)).toEqual([...Array(10).keys()]);
+    expect(caller).not.toBe(7);
+    expect(r.next.names).toEqual(s.names); // names belong to people, not seats: nobody's name changes
     // next caller is left of the new empty seat
     expect(callerSeat(r.next)).toBe(leftOf(r.from, 11));
   });
@@ -120,5 +117,40 @@ describe('4 on a Couch rules', () => {
       if (r.ok) s = r.next;
       expect(minTurns(s, su.teams, 'r', 4)).toBeLessThan(99);
     }
+  });
+});
+
+describe('the fixed circle in content.ts', () => {
+  const real = content.couch;
+  it('is valid, and every seed / team gets exactly that circle', () => {
+    const f = fixedSetup(real);
+    expect(f).not.toBeNull();
+    expect(makeSetup('room1:ywc:0:t1', real.namePool.length, real)).toEqual(f);
+    expect(makeSetup('room2:ywc:3:t4', real.namePool.length, real)).toEqual(f);
+  });
+  it('matches the table: each person starts with their listed secret name', () => {
+    const f = fixedSetup(real)!;
+    real.circle.forEach((p, i) => {
+      expect(real.namePool[f.pool[i]]).toBe(p.name);
+      expect(real.circle[f.start.names[i]].name).toBe(p.secretName);
+      expect(f.teams[i]).toBe(p.team);
+    });
+  });
+  it('the secret names are only the circle\'s own names, each used once, nobody keeps their own (random circles too)', () => {
+    const check = (f: ReturnType<typeof fixedSetup>) => {
+      expect([...f!.start.names].sort((x, y) => x - y)).toEqual(f!.pool.map((_, i) => i)); // a shuffle of the same people
+      f!.start.names.forEach((n, p) => expect(n).not.toBe(p));
+    };
+    check(fixedSetup(real));
+    for (let i = 0; i < 50; i++) check(makeSetup(`seed${i}`, real.namePool.length, { ...real, circle: undefined }));
+  });
+
+  it('can be won', () => {
+    const f = fixedSetup(real)!;
+    for (const team of ['r', 'b'] as Team[]) expect(minTurns(f.start, f.teams, team, real.couchSize)).toBeLessThan(Infinity);
+  });
+  it('a broken circle falls back to a random one', () => {
+    const broken = real.circle.map((p, i) => (i === 0 ? { ...p, secretName: p.name } : p)); // holds own name
+    expect(fixedSetup({ ...real, circle: broken })).toBeNull();
   });
 });

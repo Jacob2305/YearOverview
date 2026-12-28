@@ -30,14 +30,15 @@ export async function roomExists(db: Database, code: string): Promise<boolean> {
   return (await get(roomRef(db, code, 'meta'))).exists();
 }
 
-export async function createRoom(fb: Fb, timerFactor = 1): Promise<string> {
+/** Make a room; the signed-in user is its host. `personal` = a player's own room from /play (see buildStartPersonalRoom). */
+export async function createRoom(fb: Fb, timerFactor = 1, personal = false): Promise<string> {
   const user = await ensureSignedIn(fb);
   for (let tries = 0; tries < 20; tries++) {
     const code = Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
     if (await roomExists(fb.db, code)) continue;
     const state: RoomState = { phase: 'lobby', autoAdvance: true };
     await set(roomRef(fb.db, code), {
-      meta: { hostUid: user.uid, createdAt: serverTimestamp(), seed: Math.random().toString(36).slice(2, 10), timerFactor },
+      meta: { hostUid: user.uid, createdAt: serverTimestamp(), seed: Math.random().toString(36).slice(2, 10), timerFactor, ...(personal ? { personal: true } : {}) },
       state,
     });
     return code;
@@ -114,6 +115,11 @@ export async function requestPass(db: Database, code: string, teamId: string, ui
   await set(roomRef(db, code, `passReq/${teamId}`), { from: uid, at: serverTimestamp() });
 }
 
+/** Player, in the lobby: join a team (`want` = its id) or make a new one ('new'). The host engine applies it. */
+export async function requestTeam(db: Database, code: string, uid: string, want: string) {
+  await set(roomRef(db, code, `teamReq/${uid}`), { want, at: serverTimestamp() });
+}
+
 /** Player: "my phone has downloaded this round" (shown on the host screen). */
 export async function setReady(db: Database, code: string, uid: string, roundId: string) {
   await set(roomRef(db, code, `ready/${uid}`), roundId);
@@ -137,7 +143,13 @@ export async function stopPresence(db: Database, code: string, uid: string) {
   await onDisconnect(roomRef(db, code, `players/${uid}/connected`)).cancel().catch(() => {});
 }
 
+/** Player: leave the room for good (their entry and taps go; the host engine treats them as gone). */
 export async function leaveRoom(db: Database, code: string, uid: string) {
+  await stopPresence(db, code, uid); // so the phone doesn't write "offline" back after leaving
+  await Promise.all([
+    remove(roomRef(db, code, `go/${uid}`)).catch(() => {}),
+    remove(roomRef(db, code, `ready/${uid}`)).catch(() => {}),
+  ]);
   await remove(roomRef(db, code, `players/${uid}`));
 }
 

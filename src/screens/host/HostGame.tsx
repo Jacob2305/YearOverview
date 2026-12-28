@@ -118,7 +118,7 @@ function TeamCard({ fb, code, room, plan, teamId: t, now }: {
           <img
             key={r.slot.id} src={overviewConfig.rounds[r.slot.id].photo} alt="" decoding="async"
             onError={(e) => { e.currentTarget.style.display = 'none'; }}
-            style={{ width: 72, height: 54, objectFit: 'cover', borderRadius: 10, border: '2px solid var(--ink)', flex: 'none' }}
+            style={{ width: 72, height: 54, objectFit: 'cover', objectPosition: overviewConfig.rounds[r.slot.id].focus ?? overviewConfig.focus, borderRadius: 10, border: '2px solid var(--ink)', flex: 'none' }}
           />
         )}
         <div style={{ fontWeight: 800, fontSize: 19 }}>

@@ -2,7 +2,7 @@
 // phone (one cooler per player, a different layout each, all solvable).
 // The strip at the top shows every teammate; tap one to watch their cooler
 // live and call out tips. The round ends when every online teammate has
-// packed (or skipped) their cooler. Team score = squares filled / all squares.
+// packed their cooler (no skip; the host's End now is the way out). Team score = squares filled / all squares.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { RoundNet, RoundProps } from '../types';
 import type { BeachDayContent } from './content';
@@ -65,20 +65,6 @@ export function Game({ content: c, seed, timeLeftMs, paused, onProgress, onFinis
     save(next, packed ? 1 : 0);
   };
 
-  // "Skip my cooler": first tap asks, second tap skips (so nobody is stuck).
-  const [confirmSkip, setConfirmSkip] = useState(false);
-  useEffect(() => {
-    if (!confirmSkip) return;
-    const t = setTimeout(() => setConfirmSkip(false), 4000);
-    return () => clearTimeout(t);
-  }, [confirmSkip]);
-  const onSkip = () => {
-    if (!confirmSkip) { setConfirmSkip(true); return; }
-    setConfirmSkip(false);
-    setMyDone(2);
-    save(mine, 2);
-  };
-
   // ---- the team ----
   const team = teamRows(shared, net.teammates);
   const doneCount = team.filter((r) => r.rec?.d).length;
@@ -137,13 +123,7 @@ export function Game({ content: c, seed, timeLeftMs, paused, onProgress, onFinis
       <div style={styles.line}>
         <span style={{ flex: 1 }}>{myDone === 1 ? c.doneMine : c.skippedMine}</span>
       </div>
-    ) : (
-      <div style={{ ...styles.line, justifyContent: 'flex-end' }}>
-        <button className="secondary small" style={styles.lineBtn} onClick={onSkip} disabled={timeUp || paused}>
-          {confirmSkip ? c.skipConfirmText : c.skipText}
-        </button>
-      </div>
-    );
+    ) : null; // no skip button (owner 2026-12-27): everyone packs their cooler
     board = <CoolerBoard content={c} rows={rows} cols={cols} pieces={mine} onChange={myDone ? undefined : onChange} locked={paused || timeUp || !loaded} />;
   }
 

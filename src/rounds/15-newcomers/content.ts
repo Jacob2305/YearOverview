@@ -1,11 +1,11 @@
-// "4 more newcomers!" side stop (August).
+// "5 more newcomers!" side stop (August).
 // Everything you might want to change is here: names, spellings, verses, photos, points and text.
 // Photos are optional: put one in the git-ignored public/private-photos/ folder and set `photo`
 // (e.g. '/private-photos/newcomer-sarah-1.jpg'). No photo (or a missing file) shows the emoji instead.
 
 export interface Verse {
   ref: string; // book chapter:verse, shown so players can flip to it
-  text: string; // the KJV text WITH the name; the game blanks the name out ("____")
+  text: string; // the verse text WITH the name (KJV, unless the ref says otherwise); the game blanks the name out ("____")
 }
 
 export interface Newcomer {
@@ -23,7 +23,7 @@ export interface Newcomer {
   clue?: string;
 }
 
-// TODO(owner): double-check the verse text (King James Version, quoted from memory).
+// TODO(owner): double-check the verse text (King James Version, quoted from memory; Su's is NKJV, from the owner).
 // Cards are shown in this order, top to bottom.
 const newcomers: Newcomer[] = [
   {
@@ -48,17 +48,25 @@ const newcomers: Newcomer[] = [
     },
   },
   {
+    // "Sue" also counts: it is the blanked word in the verse.
+    id: 'su', name: 'Su', group: 'su', accept: ['Su', 'Sue'], emoji: '🙋‍♀️',
+    verse: {
+      ref: 'Matthew 5:40 (NKJV)',
+      text: 'If anyone wants to sue you and take away your tunic, let him have your cloak also.',
+    },
+  },
+  {
     id: 'isabella', name: 'Isabella', group: 'isabella', accept: ['Isabella', 'Isabela', 'Izabella'], emoji: '🙋‍♀️',
-    clue: 'Process of elimination :)',
+    clue: "rhymes with 'acapella', sounds like bisabella",
   },
 ];
 
 export const content = {
-  title: '4 More Newcomers!',
+  title: '5 More Newcomers!',
   instructions: 'Look up each verse and fill in the missing name. Any teammate can answer any card!',
-  heading: '4 more newcomers!',
+  heading: '5 more newcomers!',
   newcomers,
-  pointsPerNewcomer: 25, // score = this × cards answered (capped at 100)
+  pointsPerNewcomer: 20, // score = this × cards answered (capped at 100)
   // Small typos allowed: 1 wrong/missing/extra letter for names of this many letters or more.
   typoMinLength: 4,
   blank: '____', // replaces the name in the verse
@@ -70,7 +78,7 @@ export const content = {
     empty: 'Type a name first.',
     otherCard: "That's another newcomer! 👉 try a different card.",
     namedBy: 'named by',
-    welcome: '🎉 Welcome, Sarah, Sarah, John and Isabella!',
+    welcome: '🎉 Welcome, Sarah, John, Sarah, Su and Isabella!',
     clear: 'Clear stage → back to the road',
     cleared: '✅ Stage cleared!',
     waiting: 'Waiting for your teammates to clear the stage…',

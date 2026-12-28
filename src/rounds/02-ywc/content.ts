@@ -37,6 +37,24 @@ export const content = {
     namePool,
     people: 10, // people in the circle (even: half red, half blue); seats = people + 1 empty
     couchSize: 4, // seats on the couch (the goal: all of them your team)
+    // The circle, in seat order: the first 4 are the couch (left to right), then the
+    // empty seat, then the chairs going round. It is the SAME every game (every team,
+    // room and replay), so people can learn who holds which name.
+    // secretName = the name this person answers to at the start. Every secretName must be
+    // one of the names in the circle, each used once, and nobody holds their own name.
+    // Remove the circle to get a random one per team instead.
+    circle: [
+      { name: 'Jacob', team: 'r', secretName: 'Daniel' },
+      { name: 'Tim', team: 'b', secretName: 'Joshua' },
+      { name: 'Kelly', team: 'r', secretName: 'Jacob' },
+      { name: 'Daniel', team: 'b', secretName: 'Andrew' },
+      { name: 'Mahlah', team: 'r', secretName: 'Caleb' },
+      { name: 'Caleb', team: 'b', secretName: 'Tim' },
+      { name: 'Rebecca', team: 'r', secretName: 'Laura' },
+      { name: 'Joshua', team: 'b', secretName: 'Kelly' },
+      { name: 'Laura', team: 'r', secretName: 'Rebecca' },
+      { name: 'Andrew', team: 'b', secretName: 'Mahlah' },
+    ] as { name: string; team: Team; secretName: string }[],
     // Secret names are NEVER shown up front: players find them out by calling and remember them.
     moveRevealMs: 1_800, // after a call, the mover's token shows the called name this long
     giveUpAfterTurns: 25, // after this many turns an "I'm stuck" button lets a player finish

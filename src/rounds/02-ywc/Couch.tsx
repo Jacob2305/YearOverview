@@ -1,6 +1,6 @@
 // Section 2 screens: the short rules + the leader's colour pick, and the circle itself.
 // The player taps a secret name; the person who has it moves into the empty
-// seat and swaps names with the caller (rules in logic/couch.ts). Secret names
+// seat and keeps their secret name (names belong to people; rules in logic/couch.ts). Secret names
 // are never listed: the only clue is who answers a call. Players remember them.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Team, YwcContent } from './content';

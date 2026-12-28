@@ -1,4 +1,4 @@
-// Pure logic for the "4 more newcomers!" stop (no React, easy to test).
+// Pure logic for the "5 more newcomers!" stop (no React, easy to test).
 import type { NetPlayer, RoundResult } from '../types';
 import type { Newcomer, NewcomersContent } from './content';
 
@@ -101,7 +101,7 @@ export function scoreFor(solvedCount: number, pointsPerNewcomer: number): number
   return Math.max(0, Math.min(100, Math.round(solvedCount * pointsPerNewcomer)));
 }
 
-/** Host-card line: "2/4 named" while answering, then "Clearing 1/3". */
+/** Host-card line: "2/5 named" while answering, then "Clearing 1/3". */
 export function progressNote(s: TeamStatus, cardCount: number, c: Pick<NewcomersContent, 'text'>): string {
   return s.allSolved ? `${c.text.clearing} ${s.clearedIds.length}/${s.online.length}` : `${s.solvedCount}/${cardCount} ${c.text.named}`;
 }

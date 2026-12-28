@@ -9,7 +9,7 @@ import {
   actingLeader, buildEndGame, buildPass, buildSetLeader, buildShuffleTeams, buildSkipRound, buildStartGame, buildTeamAuto,
   buildTeamNext, createRoundNet, deleteRoom, normalizeRoom, saveRoundStats, setGo, stepKey, teamOf, type Room,
   buildBackToTrail, buildKickPlayer, buildMarkDone, buildMarkOffline, buildRenamePlayer, buildReopenGame,
-  buildSendToStop, buildSetRoundScore, buildSetTimerFactor, resetRoomToLobby,
+  buildSendToStop, buildSetRoundScore, buildSetTimerFactor, resetRoomToLobby, buildTeamRequests, requestTeam,
 } from '.';
 
 const config = { apiKey: 'demo-key', projectId: 'demo-cbm-youth', databaseURL: 'http://127.0.0.1:9000?ns=demo-cbm-youth-default-rtdb' };
@@ -74,6 +74,27 @@ describe('database rules', () => {
     await denied(set(ref(p.db, `rooms/${CODE}/holders/t1`), p.uid));
     await denied(set(ref(p.db, `rooms/${CODE}/leaders/t1`), p.uid));
     await denied(set(ref(p.db, `rooms/${CODE}`), null));
+  });
+
+  it('lobby: players ask to join or make a team (own request only, lobby only); the host applies it', async () => {
+    const [a, b] = players;
+    const styles = [{ name: 'One', color: '#f00', symbol: '1' }, { name: 'Two', color: '#0f0', symbol: '2' }];
+    await requestTeam(a.db, CODE, a.uid, 'new');
+    await denied(set(ref(a.db, `rooms/${CODE}/teamReq/${b.uid}`), { want: 'new', at: 1 }));
+    await denied(set(ref(a.db, `rooms/${CODE}/teamReq/${a.uid}`), { want: 'x'.repeat(20), at: 1 }));
+    await hostApply(buildTeamRequests(await read(), styles));
+    let room = await read();
+    expect(teamOf(room, a.uid)).toBe('t1');
+    expect(room.leaders.t1).toBe(a.uid);
+    await requestTeam(b.db, CODE, b.uid, 't1');
+    await hostApply(buildTeamRequests(await read(), styles));
+    room = await read();
+    expect(teamOf(room, b.uid)).toBe('t1');
+    expect(room.teamReq).toEqual({});
+    // Not after the game started
+    await hostApply({ 'state/phase': 'game' });
+    await denied(requestTeam(b.db, CODE, b.uid, 'new'));
+    await hostApply({ 'state/phase': 'lobby', teams: null, assign: null, leaders: null });
   });
 
   it('host makes teams and starts the game: every team on the trail at stop 1', async () => {

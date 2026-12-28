@@ -33,7 +33,7 @@ export const gameConfig = {
     { id: 'babies',            enabled: true, stop: 'Baby Blessings', side: true, timer: false }, // side stop: name the 2 babies (shared), then everyone taps Clear stage; usually under 1 min
     { id: 'senior-sendoff',    enabled: true, stop: 'Senior Sendoff', timer: false }, // 3 question parts + the maze (5 seniors, players take turns steering)
     { id: 'toronto',           enabled: true, stop: 'Toronto Trip', timer: false }, // one 60 s heads-up turn per player; ends after the last turn
-    { id: 'newcomers',         enabled: true, stop: '4 More Newcomers!', side: true, timer: false }, // 4 cards, look up 3 verses; ends when the whole team clears the stage
+    { id: 'newcomers',         enabled: true, stop: '5 More Newcomers!', side: true, timer: false }, // 5 cards, look up 4 verses; ends when the whole team clears the stage
     { id: 'beach-day',         enabled: true, stop: 'Beach Day', timer: false }, // a fixed set of coolers to pack
     { id: 'volunteer-day',     enabled: true, stop: 'Volunteer Day', timer: false }, // one-tree practice with no time limit; the 3 min garden opens when the whole team is ready
     { id: 'new-goer',          enabled: true, stop: '"N̶e̶w̶c̶o̶m̶e̶r̶" - New Goer!', side: true, timer: false }, // Sept side stop: who left CBM (Phillip), do you miss him? No points, each at their own pace

@@ -1,5 +1,5 @@
 // Beach Day: pure logic (no React, no network), so it can be tested.
-// - Shapes: turning pieces (never flipped: the snacks can only be turned).
+// - Shapes: pieces can be turned and flipped (every cooler is solvable with turns alone).
 // - Coolers: cut a grid into pieces, so every cooler has a solution by construction.
 // - solve(): an independent brute-force solver the tests use to double-check that.
 // - Team progress: every player's cooler record, the team score and "everyone done".
@@ -11,7 +11,7 @@ export type Cell = [number, number]; // [row, col]
 export interface Piece {
   id: number;
   base: Cell[]; // shape at rotation 0, normalized to top-left = 0,0
-  rot: number; // 0..3 quarter turns clockwise
+  rot: number; // orientation: 0..3 quarter turns, 4..7 = flipped + (rot - 4) turns (see rotated)
   at: { r: number; c: number } | null; // top-left on the grid, or null = in the tray
   look: number; // index into content.pieces
 }
@@ -32,12 +32,22 @@ export function normalize(cells: Cell[]): Cell[] {
   return cells.map(([r, c]) => [r - minR, c - minC] as Cell);
 }
 
-/** The shape after `rot` quarter turns clockwise. */
+/**
+ * The shape in orientation `rot`: 0-3 = that many quarter turns,
+ * 4-7 = flipped (mirrored left-right) first, then `rot - 4` quarter turns.
+ */
 export function rotated(base: Cell[], rot: number): Cell[] {
-  let cells = base;
-  for (let i = 0; i < ((rot % 4) + 4) % 4; i++) cells = normalize(cells.map(([r, c]) => [c, -r] as Cell));
+  const o = ((rot % 8) + 8) % 8;
+  let cells = o >= 4 ? normalize(base.map(([r, c]) => [r, -c] as Cell)) : base;
+  for (let i = 0; i < o % 4; i++) cells = normalize(cells.map(([r, c]) => [c, -r] as Cell));
   return cells;
 }
+
+/** One more quarter turn, keeping the flip. */
+export const turnOnce = (rot: number) => (rot >= 4 ? 4 : 0) + ((rot % 4) + 1) % 4;
+
+/** Mirror the shape left-right as it looks now. */
+export const flipOnce = (rot: number) => (rot >= 4 ? 0 : 4) + (4 - (rot % 4)) % 4;
 
 export function dims(cells: Cell[]) {
   return { h: Math.max(...cells.map((c) => c[0])) + 1, w: Math.max(...cells.map((c) => c[1])) + 1 };

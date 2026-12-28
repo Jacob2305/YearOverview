@@ -1,4 +1,6 @@
 // Lobby: room code + QR, players joining, making teams.
+// Players can join or make a team on their own phones (TeamPicker); the host can
+// still shuffle everyone or click-to-move anyone.
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { teamsConfig } from '../../config/teams.config';
@@ -80,6 +82,7 @@ export function HostLobby({ fb, code, room, plan }: { fb: Fb; code: string; room
           </div>
         </div>
 
+        <p className="muted" style={{ margin: 0, fontSize: 17 }}>📱 Players can join a team or make a new one on their phones. You can still move anyone, or press {hasTeams ? 'Reshuffle' : 'Make teams'}.</p>
         {!hasTeams && (
           <div className="card row" style={{ minHeight: 80 }}>
             {players.length ? players.map((p) => <span key={p.id} className="card" style={{ padding: '6px 12px' }}>{p.name}</span>) : <span className="muted">Waiting for players…</span>}
@@ -91,7 +94,7 @@ export function HostLobby({ fb, code, room, plan }: { fb: Fb; code: string; room
             <p className="muted" style={{ margin: 0, fontSize: 17 }}>
               {selected
                 ? `Now click a team to move ${room.players[selected]?.name}, or make them leader.`
-                : 'Click a name, then a team, to move someone. The top name is the team leader 👑 (starts each stop and takes the team back to the map): press ⬆ to move someone to the top. Late joiners go to the smallest team.'}
+                : 'Click a name, then a team, to move someone. The top name is the team leader 👑 (starts each stop and takes the team back to the map): press ⬆ to move someone to the top. Whoever makes a team leads it.'}
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
               {ids.map((t) => {
@@ -124,7 +127,12 @@ export function HostLobby({ fb, code, room, plan }: { fb: Fb; code: string; room
                 );
               })}
             </div>
-            {players.some((p) => !teamOf(room, p.id)) && <p className="muted">Assigning new players…</p>}
+            {players.some((p) => !teamOf(room, p.id)) && (
+              <div className="card" style={{ display: 'grid', gap: 8 }}>
+                <strong>🙋 No team yet (they're picking; anyone left goes to the smallest team when you start)</strong>
+                <div className="row" style={{ gap: 6 }}>{players.filter((p) => !teamOf(room, p.id)).map((p) => chip(p.id))}</div>
+              </div>
+            )}
             <NextRoundReady room={room} next={plan[0]} label="the first round" />
           </>
         )}

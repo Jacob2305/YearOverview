@@ -45,7 +45,7 @@ export const trackConfig = {
     'bible-krillion': 'Bible Krillion is back!',
     'new-faces': 'Side stop: who joined YG in February?',
     'babies': 'Side stop: name the two babies who joined us this year.',
-    'newcomers': 'Side stop: look up the verses and name 4 more newcomers.',
+    'newcomers': 'Side stop: look up the verses and name 5 more newcomers.',
     'secret-angel': 'No time to actually make a game lol',
     'new-goer': 'Someone thought it was a good idea to leave CBM! :(',
   } as Record<string, string>,
@@ -61,6 +61,19 @@ export const trackConfig = {
     backToMapButton: '🗺️ Back to the map',      // leader, after the results
     waitingLeaderMap: 'Waiting for 👑',          // + leader name + "to go back to the map"
     lobby: 'Find your teammates! The trip starts soon.',
+    // Lobby: players pick their own team (the host can still move people)
+    pickTitle: '👥 Pick your team!',
+    pickYoureOn: "You're on",
+    pickNone: 'Join a team below, or make a new one.',
+    pickNoTeams: 'No teams yet. Make the first one!',
+    pickHostNote: 'The host can still move people around. The trip starts soon!',
+    pickYou: 'you',
+    pickEmpty: 'Nobody yet',
+    pickHere: 'Your team',
+    pickJoin: 'Join',                            // + team name
+    pickCreate: '➕ Make a new team',
+    pickAlone: "You're the only one on your team. Get friends to join you!",
+    pickFailed: "That didn't go through. Try again!",
     youAreHere: '📍 You are here',
     startStop: '▶ Start',                       // + the stop name, leader only
     waitingLeader: 'Waiting for 👑',            // + leader name + "to start the next stop"
@@ -74,5 +87,32 @@ export const trackConfig = {
     replayWaitingEnd: 'to start it.',
     replayKept: '⭐ Counts for this stop:',      // + the better score, on the results after a replay
     waitingOthers: 'Waiting for the other teams…',
+    // Once the team finished every stop, anyone on it can open the Year Overview from the roadmap
+    openOverview: '📸 Open full overview + photos',
+    backToRoadmap: '🗺️ Back to roadmap',
+    // Leaving the room (button in the phone's top bar)
+    leaveButton: '🚪 Leave',
+    leaveConfirm: 'Leave this game? You can join again later with the room code.',
+    roundMenu: '☰',                                // small menu button during a minigame
+    roundMenuTitle: 'Menu',
+    backToRoadmapStop: '🗺️ Back to roadmap',       // leader only: the whole team leaves the stop
+    backToRoadmapConfirm: 'Take the whole team back to the roadmap? Progress in this stop is lost.',
+    backToRoadmapNote: 'Only 👑 the leader can take the team back to the roadmap.',
+    leaveRoom: '🚪 Leave room',
+    keepPlaying: 'Keep playing',
+    leaveConfirmOwner: 'Leave and close your personal room? Everyone in it will be sent out.',
+    // Personal rooms (a player makes their own room on /play: no host, every stop open)
+    personalCreate: '🏠 Create personal room',
+    personalCreateNote: 'No host needed: play on your own, or share your code so friends can join your team. Every stop is open.',
+    personalRoom: '🏠 Your room:',               // + the code
+    personalJoin: 'Friends join at',             // + site/play
+    personalOpen: 'Every stop is open. Play them in any order!',
+    personalBack: '🗺️ Roadmap',                  // the room maker's button during a stop
+    personalBackConfirm: 'Leave this stop and go back to the roadmap? (Progress in this stop is lost.)',
+    // Welcome pop-up on each phone before the first stop opens (shown once per room).
+    welcomeEmoji: '🎉',
+    welcomeTitle: '2026 is over!',
+    welcomeLine: "Let's review everything that happened this year!",
+    welcomeNext: 'Next ▶',
   },
 };

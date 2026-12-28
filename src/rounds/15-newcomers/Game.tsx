@@ -1,8 +1,8 @@
-// "4 more newcomers!" side stop. Four cards top to bottom, each with a clue
+// "5 more newcomers!" side stop. Five cards top to bottom, each with a clue
 // (a Bible verse with the name blanked out, or a plain clue), its own text box
 // and Check button. The team shares the answers: any phone can answer any card,
 // and once a card is right it is right for everyone (shared value n-<card>).
-// The two Sarah cards are interchangeable. When all four are named, each player
+// The two Sarah cards are interchangeable. When all five are named, each player
 // taps "Clear stage"; the round ends when every online teammate has (shared
 // value c-<player>), or at the time cap with the partial score. No sound.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';

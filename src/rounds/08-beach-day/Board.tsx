@@ -3,12 +3,13 @@
 // only shows a teammate's cooler (spectating).
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import type { BeachDayContent } from './content';
-import { dims, rotated, type Piece } from './logic';
+import { dims, flipOnce, rotated, turnOnce, type Piece } from './logic';
 
 // ---------- tray layout: pick the biggest tray cell size that fits ----------
 const SLOT_PAD = 10;
 const SLOT_GAP = 8;
 const TRAY_HINT_H = 28;
+const BUTTONS_H = 58; // the Turn / Flip buttons under the hint (only on your own cooler)
 const GRID_TOP = 10;
 const slotSize = (p: Piece, tc: number) => {
   const d = dims(p.base);
@@ -33,6 +34,7 @@ export function CoolerBoard({ content, rows, cols, pieces, onChange, locked, hin
   hint?: string; // line above the tray
 }) {
   const readOnly = !onChange;
+  const hintH = readOnly ? TRAY_HINT_H : TRAY_HINT_H + BUTTONS_H; // hint line (+ buttons) above the tray
   // ---- measure the play area ----
   const areaRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 375, h: 500 });
@@ -52,17 +54,17 @@ export function CoolerBoard({ content, rows, cols, pieces, onChange, locked, hin
     const W = size.w, H = size.h;
     let best = { cell: 30, tc: 14 };
     for (let cell = Math.min(72, Math.floor((W - 24) / cols)); cell >= 26; cell -= 2) {
-      const trayH = H - GRID_TOP - rows * cell - 12 - TRAY_HINT_H;
+      const trayH = H - GRID_TOP - rows * cell - 12 - hintH;
       let tc = Math.min(30, Math.floor(cell * 0.6));
       while (tc >= 14 && trayHeight(pieces, tc, W - 16) > trayH) tc--;
       best = { cell, tc: Math.max(14, tc) };
       if (tc >= 20 || (cell <= 44 && tc >= 14)) break;
     }
     const gridW = cols * best.cell;
-    const used = GRID_TOP + rows * best.cell + 12 + TRAY_HINT_H + trayHeight(pieces, best.tc, W - 16);
+    const used = GRID_TOP + rows * best.cell + 12 + hintH + trayHeight(pieces, best.tc, W - 16);
     const top = GRID_TOP + Math.max(0, Math.round((H - used) * 0.3));
     return { ...best, gridLeft: Math.round((W - gridW) / 2), gridTop: top, trayTop: top + rows * best.cell + 12 };
-  }, [size, rows, cols, shapeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [size, rows, cols, shapeKey, hintH]); // eslint-disable-line react-hooks/exhaustive-deps
   const { cell, tc, gridLeft, gridTop, trayTop } = layout;
   const lift = Math.round(cell * 0.7); // dragged piece floats above the finger
 
@@ -113,6 +115,7 @@ export function CoolerBoard({ content, rows, cols, pieces, onChange, locked, hin
       e.currentTarget.setPointerCapture(e.pointerId);
       const { x, y } = local(e);
       drag.current = { pointerId: e.pointerId, id, from, sx: x, sy: y, x, y, ...grab(e), moved: false };
+      setSel(id); // the Turn / Flip buttons act on the last snack you touched
     },
     onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
       const d = drag.current;
@@ -129,11 +132,7 @@ export function CoolerBoard({ content, rows, cols, pieces, onChange, locked, hin
       if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       if (noInput || !onChange) return;
       if (!d.moved) {
-        // Tap = turn 90°. A placed piece stays put if it still fits, else goes back to the tray.
-        const p = pieces.find((q) => q.id === d.id)!;
-        const rot = (p.rot + 1) % 4;
-        const at = p.at && fits(pieces, p.id, rot, p.at.r, p.at.c) ? p.at : null;
-        onChange(pieces.map((q) => (q.id === p.id ? { ...q, rot, at } : q)));
+        reorient(d.id, turnOnce); // tap = turn 90°
         return;
       }
       const t = target(d);
@@ -146,6 +145,22 @@ export function CoolerBoard({ content, rows, cols, pieces, onChange, locked, hin
       setTick((n) => n + 1);
     },
   });
+
+  // ---- turn / flip (tap, or the buttons) ----
+  const [sel, setSel] = useState<number | null>(null);
+  const [turnedOnce, setTurnedOnce] = useState(false); // hide the "tap to turn" reminders after the first turn
+  const selPiece = sel == null ? undefined : pieces.find((p) => p.id === sel);
+  /** Turn or flip a snack. A placed one stays put if it still fits, else goes back to the tray. */
+  const reorient = (id: number, change: (rot: number) => number) => {
+    if (noInput || !onChange) return;
+    const p = pieces.find((q) => q.id === id);
+    if (!p) return;
+    const rot = change(p.rot);
+    const at = p.at && fits(pieces, p.id, rot, p.at.r, p.at.c) ? p.at : null;
+    setSel(id);
+    setTurnedOnce(true);
+    onChange(pieces.map((q) => (q.id === p.id ? { ...q, rot, at } : q)));
+  };
 
   const d = drag.current && drag.current.moved ? drag.current : null;
   const dt = d ? target(d) : null;
@@ -166,7 +181,7 @@ export function CoolerBoard({ content, rows, cols, pieces, onChange, locked, hin
     for (const row of rowsOf) {
       const last = row[row.length - 1];
       const shift = last ? (W - (last.x + last.s)) / 2 : 0;
-      for (const slot of row) traySlots.push({ ...slot, x: slot.x + 8 + shift, y: slot.y + trayTop + TRAY_HINT_H });
+      for (const slot of row) traySlots.push({ ...slot, x: slot.x + 8 + shift, y: slot.y + trayTop + hintH });
     }
   }
 
@@ -190,11 +205,27 @@ export function CoolerBoard({ content, rows, cols, pieces, onChange, locked, hin
           const { x, y } = local(e);
           return { offX: (x - (gridLeft + at.c * cell)) / cell, offY: (y - (gridTop + at.r * cell)) / cell };
         });
-        return <PieceView key={p.id} piece={p} look={content.pieces[p.look]} size={cell} x={gridLeft + at.c * cell} y={gridTop + at.r * cell} faded={d?.id === p.id} cellHandlers={handlers} />;
+        return <PieceView key={p.id} piece={p} look={content.pieces[p.look]} size={cell} x={gridLeft + at.c * cell} y={gridTop + at.r * cell} faded={d?.id === p.id} selected={!readOnly && sel === p.id} cellHandlers={handlers} />;
       })}
 
       {/* Tray */}
-      <div style={{ ...styles.trayHint, top: trayTop }}>{hint ?? content.trayHint}</div>
+      {readOnly
+        ? <div style={{ ...styles.trayHint, top: trayTop }}>{hint ?? content.trayHint}</div>
+        : (
+          <div style={{ ...styles.trayHint, top: trayTop, opacity: 1 }}>
+            <span style={{ ...styles.tapPill, animation: turnedOnce ? undefined : 'bounce 0.6s ease-in-out infinite alternate' }}>{hint ?? content.trayHint}</span>
+          </div>
+        )}
+      {!readOnly && (
+        <div style={{ ...styles.buttons, top: trayTop + TRAY_HINT_H }}>
+          <button className="secondary small" style={styles.turnBtn} disabled={!selPiece || noInput} onClick={() => sel != null && reorient(sel, turnOnce)}>
+            {content.turnText}
+          </button>
+          <button className="secondary small" style={styles.turnBtn} disabled={!selPiece || noInput} onClick={() => sel != null && reorient(sel, flipOnce)}>
+            {content.flipText}
+          </button>
+        </div>
+      )}
       {traySlots.map(({ p, x, y, s }) => {
         const shape = rotated(p.base, p.rot);
         const { w, h } = dims(shape);
@@ -212,11 +243,13 @@ export function CoolerBoard({ content, rows, cols, pieces, onChange, locked, hin
                 ...styles.traySlot, width: s, height: s, transform: `translate(${x}px, ${y}px)`,
                 borderStyle: p.at ? 'dashed' : 'solid',
                 background: p.at ? 'transparent' : 'rgba(255,255,255,0.75)',
+                ...(!readOnly && sel === p.id && !p.at ? styles.traySlotSel : null),
                 pointerEvents: p.at || !handlers ? 'none' : 'auto',
                 cursor: handlers ? 'grab' : 'default',
               }}
             >
               {p.at && <span style={{ fontSize: 18, opacity: 0.5 }}>✓</span>}
+              {!p.at && !readOnly && !turnedOnce && <span aria-hidden style={styles.turnBadge}>{content.turnBadge}</span>}
             </div>
             {!p.at && <PieceView piece={p} look={content.pieces[p.look]} size={tc} x={px} y={py} faded={d?.id === p.id} />}
           </div>
@@ -256,9 +289,9 @@ function patternCss(look: Look, size: number): CSSProperties {
   }
 }
 
-function PieceView({ piece, look, size, x, y, faded, lifted, bad, cellHandlers }: {
+function PieceView({ piece, look, size, x, y, faded, lifted, bad, selected, cellHandlers }: {
   piece: Piece; look: Look; size: number; x: number; y: number;
-  faded?: boolean; lifted?: boolean; bad?: boolean;
+  faded?: boolean; lifted?: boolean; bad?: boolean; selected?: boolean;
   cellHandlers?: Record<string, (e: PointerEvent<HTMLDivElement>) => void>;
 }) {
   const cells = rotated(piece.base, piece.rot);
@@ -272,7 +305,7 @@ function PieceView({ piece, look, size, x, y, faded, lifted, bad, cellHandlers }
         position: 'absolute', left: 0, top: 0,
         transform: `translate(${x}px, ${y}px)${lifted ? ' scale(1.04)' : ''}`,
         opacity: faded ? 0.3 : bad ? 0.8 : 1,
-        filter: lifted ? 'drop-shadow(0 8px 6px rgba(0,0,0,0.3))' : undefined,
+        filter: lifted ? 'drop-shadow(0 8px 6px rgba(0,0,0,0.3))' : selected ? 'drop-shadow(0 0 0 #fff) drop-shadow(0 0 5px var(--sun)) drop-shadow(0 0 2px var(--ink))' : undefined,
         zIndex: lifted ? 5 : 1, pointerEvents: 'none', willChange: lifted ? 'transform' : undefined,
       }}
       aria-label={look.label}
@@ -309,8 +342,16 @@ const styles: Record<string, CSSProperties> = {
     fontWeight: 900, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, pointerEvents: 'none',
   },
   trayHint: { position: 'absolute', left: 0, right: 0, height: TRAY_HINT_H, textAlign: 'center', fontSize: 16, fontWeight: 800, color: 'var(--ink)', opacity: 0.7 },
+  buttons: { position: 'absolute', left: 0, right: 0, height: BUTTONS_H, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', gap: 10 },
+  tapPill: { display: 'inline-block', background: 'var(--sun)', border: '3px solid var(--ink)', borderRadius: 99, padding: '0 12px', fontSize: 16, fontWeight: 900, lineHeight: '22px' },
+  turnBadge: {
+    position: 'absolute', right: -8, top: -8, width: 26, height: 26, borderRadius: '50%', background: 'var(--sun)', border: '2px solid var(--ink)',
+    fontSize: 16, fontWeight: 900, lineHeight: '22px', textAlign: 'center', color: 'var(--ink)', zIndex: 3, pointerEvents: 'none',
+  },
+  turnBtn: { minHeight: 48, minWidth: 120, fontSize: 18, fontWeight: 900 },
+  traySlotSel: { borderWidth: 4, borderStyle: 'solid', borderColor: 'var(--ink)', background: '#fff3b0', boxShadow: '0 0 0 3px var(--sun)' },
   traySlot: {
-    position: 'absolute', left: 0, top: 0, border: '2px solid rgba(43,33,24,0.3)', borderRadius: 12,
+    position: 'absolute', left: 0, top: 0, borderWidth: 2, borderStyle: 'solid', borderColor: 'rgba(43,33,24,0.3)', borderRadius: 12,
     display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none',
   },
   badMark: {

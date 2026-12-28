@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { content } from './content';
-import { everyoneDone, makeCooler, piecesFrom, rotated, solve, teamResult, teamRows, toRecord, recordKey, type Cell } from './logic';
+import { everyoneDone, flipOnce, makeCooler, piecesFrom, rotated, solve, turnOnce, teamResult, teamRows, toRecord, recordKey, type Cell } from './logic';
 
 const SIZES = [
   { cols: 4, rows: 4 },
@@ -45,6 +45,28 @@ describe('every cooler can be packed', () => {
     const a = makeCooler(content, 's', 'p1');
     expect(makeCooler(content, 's', 'p1')).toEqual(a);
     expect(makeCooler(content, 's', 'p2')).not.toEqual(a);
+  });
+});
+
+describe('turning and flipping', () => {
+  const key = (cells: Cell[]) => cells.map(([r, c]) => `${r},${c}`).sort().join(' ');
+  const mirror = (cells: Cell[]) => { const w = Math.max(...cells.map((x) => x[1])); return cells.map(([r, c]) => [r, w - c] as Cell); };
+  const L: Cell[] = [[0, 0], [1, 0], [2, 0], [2, 1]];
+
+  it('flip mirrors the shape as it looks now, from every orientation', () => {
+    for (let rot = 0; rot < 8; rot++) {
+      expect(key(rotated(L, flipOnce(rot)))).toBe(key(mirror(rotated(L, rot))));
+      expect(flipOnce(flipOnce(rot))).toBe(rot);
+    }
+  });
+
+  it('turn keeps the flip, and four turns come back', () => {
+    for (let rot = 0; rot < 8; rot++) {
+      expect(turnOnce(rot) >= 4).toBe(rot >= 4);
+      expect(turnOnce(turnOnce(turnOnce(turnOnce(rot))))).toBe(rot);
+    }
+    const all = new Set(Array.from({ length: 8 }, (_, r) => key(rotated(L, r))));
+    expect(all.size).toBe(8); // an L has 8 different looks
   });
 });
 

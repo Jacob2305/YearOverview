@@ -1,10 +1,12 @@
 // /play — the phone screen. Join with a code and first name, then follow the game.
 // Refreshing or locking the phone brings you back to the same room, team and phase.
 import { useEffect, useMemo, useState } from 'react';
-import { ensureSignedIn, getFb, joinRoom, roomExists, stopPresence, useRoom, type Fb } from '../../core/room';
+import { createRoom, deleteRoom, ensureSignedIn, getFb, isPersonal, joinRoom, leaveRoom, roomExists, stopPresence, useRoom, type Fb } from '../../core/room';
+import { trackConfig } from '../../config/track.config';
 import { getPlan } from '../../core/plan';
 import { Center, useWakeLock } from '../shared';
 import { PlayerGameView } from './PlayerGameView';
+import { PersonalHost } from './PersonalHost';
 
 interface Saved { code: string; name: string }
 
@@ -57,10 +59,37 @@ export function PlayerScreen() {
     }
   }
 
+  // "Create personal room": this phone makes a room, joins it and becomes its host (PersonalHost).
+  async function createPersonal(name: string) {
+    setError('');
+    if (!name.trim()) return setError('Type your first name first.');
+    try {
+      const code = await createRoom(fb, 1, true);
+      await join(code, name);
+    } catch (e) {
+      setError(`Could not make a room: ${e}`);
+    }
+  }
+
   function leave() {
     localStorage.removeItem(storageKey);
     setSaved(null);
     setJoined(false);
+  }
+
+  // The player taps Leave: off the room for good. The maker of a personal room closes it for everyone.
+  async function leaveForGood() {
+    if (!saved || !uid) return leave();
+    const owner = !!room && isPersonal(room) && room.meta.hostUid === uid;
+    if (!confirm(owner ? trackConfig.text.leaveConfirmOwner : trackConfig.text.leaveConfirm)) return;
+    const code = saved.code;
+    leave(); // stop following the room first, so we don't show "You were removed"
+    try {
+      if (owner) { await stopPresence(fb.db, code, uid); await deleteRoom(fb.db, code); }
+      else await leaveRoom(fb.db, code, uid);
+    } catch (e) {
+      console.warn('Leaving failed', e);
+    }
   }
 
   // Room deleted or we were removed: back to the join form.
@@ -88,14 +117,21 @@ export function PlayerScreen() {
 
   if (!uid) return <Center><h2>Connecting…</h2>{error && <p>{error}</p>}</Center>;
   if (!joined || !saved) {
-    return <JoinForm initialCode={params.get('code') ?? saved?.code ?? ''} initialName={saved?.name ?? ''} error={error} onJoin={join} />;
+    return <JoinForm initialCode={params.get('code') ?? saved?.code ?? ''} initialName={saved?.name ?? ''} error={error} onJoin={join} onCreate={createPersonal} />;
   }
   if (!room) return <Center><h2>Loading…</h2></Center>;
-  return <PlayerGameView fb={fb} code={saved.code} uid={uid} room={room} plan={plan} onLeave={leave} />;
+  return (
+    <>
+      <PlayerGameView fb={fb} code={saved.code} uid={uid} room={room} plan={plan} onLeave={leaveForGood} />
+      {/* My own personal room: this phone is the host. */}
+      {isPersonal(room) && room.meta.hostUid === uid && <PersonalHost fb={fb} code={saved.code} uid={uid} room={room} plan={plan} />}
+    </>
+  );
 }
 
-function JoinForm({ initialCode, initialName, error, onJoin }: {
-  initialCode: string; initialName: string; error: string; onJoin: (code: string, name: string) => void;
+function JoinForm({ initialCode, initialName, error, onJoin, onCreate }: {
+  initialCode: string; initialName: string; error: string;
+  onJoin: (code: string, name: string) => void; onCreate: (name: string) => Promise<void>;
 }) {
   const [code, setCode] = useState(initialCode.toUpperCase());
   const [name, setName] = useState(initialName);
@@ -129,6 +165,14 @@ function JoinForm({ initialCode, initialName, error, onJoin }: {
         </button>
         {error && <div style={{ color: 'var(--bad)', fontWeight: 700 }}>⚠️ {error}</div>}
       </form>
+      <div className="card" style={{ display: 'grid', gap: 8, textAlign: 'center' }}>
+        <strong style={{ fontSize: 18 }}>No room code? Play without a host!</strong>
+        <span className="muted" style={{ fontSize: 16 }}>{trackConfig.text.personalCreateNote}</span>
+        <button className="secondary big" disabled={busy || !name.trim()} onClick={async () => { setBusy(true); await onCreate(name); setBusy(false); }}>
+          {busy ? 'Making your room…' : trackConfig.text.personalCreate}
+        </button>
+        {!name.trim() && <span className="muted" style={{ fontSize: 16 }}>Type your first name above first.</span>}
+      </div>
       <p className="muted" style={{ textAlign: 'center', margin: 0 }}>First name only, please. No account needed.</p>
     </div>
   );
