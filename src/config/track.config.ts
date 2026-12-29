@@ -116,6 +116,8 @@ export const trackConfig = {
     spectateConfirm: 'Stop playing and just watch? You can come back and play any time.',
     spectateTitle: '👀 Watching',
     spectatePick: 'Whose screen?',
+    spectatePrev: 'Previous player',
+    spectateNext: 'Next player',
     spectateMe: '👀 Spectator',
     spectatePlay: '🎮 Play',
     spectateNobody: 'Nobody to watch yet',

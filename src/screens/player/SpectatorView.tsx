@@ -35,7 +35,18 @@ export function SpectatorView({ fb, code, uid, room, plan, onPlay, onLeave }: {
   const targetId = target?.id ?? null;
   // Only pulled in during an event (instructions, game, results). On the roadmap I'm free.
   const ts = target?.teamId ? room.teamState[target.teamId] : undefined;
-  const inEvent = room.state.phase === 'game' && (ts?.phase === 'intro' || ts?.phase === 'playing' || ts?.phase === 'results');
+  const teamInEvent = (teamId: string | null) => {
+    const phase = teamId ? room.teamState[teamId]?.phase : undefined;
+    return room.state.phase === 'game' && (phase === 'intro' || phase === 'playing' || phase === 'results');
+  };
+  const inEvent = teamInEvent(target?.teamId ?? null);
+  // ◀ ▶ (or a swipe) goes round everyone who is online and in an event right now.
+  const around = online.filter((p) => teamInEvent(p.teamId));
+  const turn = (step: 1 | -1) => {
+    const at = around.findIndex((p) => p.id === targetId);
+    if (around.length > 1) setPick(around[(at + step + around.length) % around.length].id);
+  };
+  const swipeX = useRef<number | null>(null);
   const watching = inEvent ? targetId : null; // null = that phone stops sending
   const connected = room.spectators[uid]?.connected; // written again after a reconnect
   useEffect(() => {
@@ -66,12 +77,27 @@ export function SpectatorView({ fb, code, uid, room, plan, onPlay, onLeave }: {
       )}
       {target && inEvent ? (
         <>
-          <div className="row" style={{ justifyContent: 'center', gap: 8, padding: '0 10px 6px', fontSize: 18, flex: 'none' }}>
-            <strong>{t.spectateTitle} {target.name}</strong>
-            {target.teamId && teams.length > 1 && <TeamBadge team={room.teams[target.teamId]} />}
-            <span style={{ fontSize: 16 }}>▶ {plan[ts!.roundIndex]?.slot.stop}</span>
+          <div className="row" style={{ justifyContent: 'space-between', gap: 8, padding: '0 10px 6px', flex: 'none', flexWrap: 'nowrap' }}>
+            <button aria-label={t.spectatePrev} onClick={() => turn(-1)} disabled={around.length < 2} style={{ minWidth: 60, minHeight: 48, padding: 0, fontSize: 22, flex: 'none' }}>◀</button>
+            <div style={{ minWidth: 0, textAlign: 'center', fontSize: 18, overflowWrap: 'anywhere' }}>
+              <strong>{t.spectateTitle} {target.name}</strong>
+              {target.teamId && teams.length > 1 && <> <TeamBadge team={room.teams[target.teamId]} /></>}
+              <div style={{ fontSize: 16 }}>{plan[ts!.roundIndex]?.slot.stop}{around.length > 1 && ` · ${around.findIndex((p) => p.id === targetId) + 1}/${around.length}`}</div>
+            </div>
+            <button aria-label={t.spectateNext} onClick={() => turn(1)} disabled={around.length < 2} style={{ minWidth: 60, minHeight: 48, padding: 0, fontSize: 22, flex: 'none' }}>▶</button>
           </div>
-          <Mirror key={target.id} fb={fb} code={code} uid={target.id} name={target.name} />
+          <div
+            style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', touchAction: 'pan-y' }}
+            onPointerDown={(e) => { swipeX.current = e.clientX; }}
+            onPointerUp={(e) => {
+              const dx = swipeX.current == null ? 0 : e.clientX - swipeX.current;
+              swipeX.current = null;
+              if (Math.abs(dx) > 50) turn(dx < 0 ? 1 : -1);
+            }}
+            onPointerCancel={() => { swipeX.current = null; }}
+          >
+            <Mirror key={target.id} fb={fb} code={code} uid={target.id} name={target.name} />
+          </div>
         </>
       ) : (
         <FreeRoadmap room={room} plan={plan} code={code} teamId={target?.teamId ?? Object.keys(room.teams)[0] ?? null} name={target?.name ?? null} isMaker={isPersonal(room) && room.meta.hostUid === uid} />
