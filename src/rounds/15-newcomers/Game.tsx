@@ -10,6 +10,7 @@ import type { RoundNet, RoundProps } from '../types';
 import type { Newcomer, NewcomersContent } from './content';
 import { createFakeNet } from '../../ui/fakeNet';
 import { useFinishOnce } from '../../ui/hooks';
+import { useSkipSection } from '../../ui/skipSection';
 import { blankVerse, clearKey, judge, progressNote, resultFor, scoreFor, solvedKey, teamStatus, type Solved, type Verdict } from './logic';
 import { Avatar, css, keepAboveKeyboard, VerseText, WaitingCard } from './parts';
 
@@ -44,6 +45,10 @@ export function Game({ content: c, timeLeftMs, onProgress, onFinish, net: givenN
     setLocal((l) => ({ ...l, [key]: l[key] ?? value }));
     net.setOnce(key, value).catch(() => {});
   };
+  // The leader's skip: show the names that are left (no points for those).
+  useSkipSection(loaded && !timeUp && !status.allSolved, () => {
+    for (const x of c.newcomers) if (!status.solved[x.id]) net.setOnce(solvedKey(x.id), { by: '', shown: true }).catch(() => {});
+  });
   const clearStage = () => {
     const key = clearKey(me.id);
     setLocal((l) => ({ ...l, [key]: true }));

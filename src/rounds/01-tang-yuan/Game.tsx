@@ -14,6 +14,7 @@ import type { TangYuanContent } from './content';
 import { GameSurface } from '../../ui/GameSurface';
 import { createFakeNet } from '../../ui/fakeNet';
 import { useFinishOnce } from '../../ui/hooks';
+import { useSkipSection } from '../../ui/skipSection';
 import { EndCard } from './Hud';
 import { KitchenScreen } from './KitchenScreen';
 import { HowTo, Practice, Waiting } from './Tutorial';
@@ -91,6 +92,8 @@ export function KitchenGame({ content: c, seed, durationMs, timeLeftMs, paused, 
   const starting = OPEN_KEY in shared;
   const limitLeft = untimed && !starting ? null : secondsLeft; // null = no clock on the how-to / practice
   const markReady = (didPractice: boolean) => { setPracticed(didPractice); opening.markReady(); };
+
+  useSkipSection(!open && !starting, () => opening.openNow()); // the leader: straight to the real kitchen
 
   // ---- the real kitchen's HUD (for score, progress and the end) ----
   const [hud, setHud] = useState<HudUi | null>(null);

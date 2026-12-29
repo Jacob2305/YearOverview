@@ -140,6 +140,18 @@ export function leaderWantsBack(room: Room, teamId: string): boolean {
   return key != null && !!leader && room.go[leader] === key;
 }
 
+/** What the leader's phone writes to go/{uid} to end the minigame now, with the points so far ("Skip event"). */
+export function skipKey(ts: TeamState | undefined): string | null {
+  return ts?.phase === 'playing' ? `skip:${ts.roundId}:${ts.attempt}` : null;
+}
+
+/** The acting leader asked to end the current minigame. */
+export function leaderWantsSkip(room: Room, teamId: string): boolean {
+  const key = skipKey(room.teamState[teamId]);
+  const leader = actingLeader(room, teamId);
+  return key != null && !!leader && room.go[leader] === key;
+}
+
 /** Has the acting leader tapped for the team's current step? */
 export function leaderTapped(room: Room, teamId: string): boolean {
   const key = stepKey(room.teamState[teamId]);
@@ -455,6 +467,8 @@ export function buildTeamAuto(
       return teamTaps(room, teamId).all ? buildTeamNext(room, plan, teamId, now) : null;
     case 'playing': {
       if (leaderWantsBack(room, teamId)) return buildBackToTrail(room, plan, teamId); // leader: "Back to roadmap"
+      // Leader: "Skip event" (only once: afterwards endsAt is no longer ahead).
+      if (leaderWantsSkip(room, teamId) && ts.endsAt != null && now < ts.endsAt) return buildEndNow(teamId, now);
       const timeUp = ts.endsAt != null && now >= ts.endsAt + opts.graceMs;
       return timeUp || (teamRoundDone(room, teamId) && opts.scoreInLongEnough)
         ? buildTeamNext(room, plan, teamId, now)

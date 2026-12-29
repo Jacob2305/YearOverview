@@ -3,7 +3,7 @@ import { content as c } from '../content';
 import { checkWord, judgeName, matchName } from './answers';
 import { arrowMove, canMove, cellIndex, distancesFrom, hintAngle, makeMaze, nextStepToward, openCount, sameCell, slideNext, slidePath, step, type Dir, type Maze } from './maze';
 import {
-  addFound, advance, bestPos, deliver, hintShows, newState, passTurn, readState, resultOf, scoreOf, steererFor, type TeamState,
+  addFound, advance, bestPos, deliver, hintShows, newState, passTurn, readState, skipSenior, resultOf, scoreOf, steererFor, type TeamState,
 } from './round';
 
 const p1 = c.part1.answers;
@@ -252,6 +252,15 @@ describe('progress and scoring', () => {
     expect(hintShows(next, t0 + 89_999, c.maze.hintAfterMs)).toBe(false);
     expect(hintShows(next, t0 + 90_000, c.maze.hintAfterMs)).toBe(true);
     expect(hintShows({ ...next, part: 3 }, t0 + 999_999, c.maze.hintAfterMs)).toBe(false); // only in the maze
+  });
+  it('the leader can skip seniors: no points for them, and the last skip ends the maze', () => {
+    let st = { ...newState(), part: 4 as const };
+    let next = skipSenior(c, st, 0, 10)!;
+    expect(next).toMatchObject({ part: 4, senior: 1, turn: 1, delivered: [] });
+    expect(skipSenior(c, next, 0, 11)).toBeUndefined(); // a second tap for the same senior does nothing
+    for (let i = 1; i < c.maze.seniors.length; i++) next = skipSenior(c, next, i, 10 + i)!;
+    expect(next.part).toBe(5);
+    expect(scoreOf(c, next)).toBe(0);
   });
   it('arrow helper direction: compass straight at the college, or along the path', () => {
     const m = makeMaze('hint-test', c.maze, c.maze.seniors.length);

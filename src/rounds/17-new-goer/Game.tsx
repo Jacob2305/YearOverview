@@ -11,11 +11,14 @@ import type { RoundNet, RoundProps } from '../types';
 import type { NewGoerContent } from './content';
 import { createFakeNet } from '../../ui/fakeNet';
 import { useFinishOnce } from '../../ui/hooks';
+import { useSkipSection } from '../../ui/skipSection';
 import {
   doneCount, everyoneDone, finalResult, judge, newerRecord, readRecord, recordKey, stageOf, teamRows,
   withAnswer, withDone, withMiss, withWrong, type Miss, type PlayerRecord, type Verdict,
 } from './logic';
 import { css, keepAboveKeyboard, Photo, WaitingLine } from './parts';
+
+const SKIP_KEY = 'skip-question';
 
 export function Game({ content: c, timeLeftMs, onProgress, onFinish, net: givenNet }: RoundProps<NewGoerContent>) {
   // Solo (no net): a team of one over an in-memory store, same code path as a real game.
@@ -64,6 +67,10 @@ export function Game({ content: c, timeLeftMs, onProgress, onFinish, net: givenN
   const tellMe = () => { save((cur) => withAnswer(cur, me.name, true)); setCelebrate('told'); };
   const pick = (m: Miss) => save((cur) => withMiss(cur, me.name, m));
   const tapDone = () => save((cur) => withDone(cur, me.name));
+
+  // The leader's skip of the question: a team flag; every phone still on it is told the answer.
+  useSkipSection(!timeUp && rows.some((r) => r.connected && r.stage === 'question'), () => { net.setOnce(SKIP_KEY, true).catch(() => {}); });
+  useEffect(() => { if (loaded && shared[SKIP_KEY] && stage === 'question') tellMe(); });
 
   // ---- progress (reporter only, ≤ 1/s) and the end (every phone, once; the core uses the reporter's) ----
   const isReporter = givenNet ? net.isReporter : true;

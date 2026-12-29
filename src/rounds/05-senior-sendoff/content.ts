@@ -127,6 +127,8 @@ export const content = {
     hint: '🧭 This way to {college}!', // the arrow helper's line ({name} works too)
     madeIt: '{name} made it to {college}! 🎓',
     allDone: 'Every senior made it! 🎉',
+    mazeOver: 'End of the maze! 🎓', // when the leader skipped a senior
+    skipSenior: '⏭ Skip senior', // the leader's button at the top during the maze
     timeUp: "Time's up!",
     waiting: 'Great job! Waiting for the results…',
   },

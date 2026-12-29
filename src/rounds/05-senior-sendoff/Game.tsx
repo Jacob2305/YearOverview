@@ -12,8 +12,9 @@ import type { RoundNet, RoundProps } from '../types';
 import type { SeniorSendoffContent } from './content';
 import { createFakeNet } from '../../ui/fakeNet';
 import { useFinishOnce } from '../../ui/hooks';
+import { useSkipSection } from '../../ui/skipSection';
 import { makeMaze } from './logic/maze';
-import { addFound, advance, partTotals, POS_KEY, readState, resultOf, scoreOf, SHARED_KEY, type Part, type TeamState } from './logic/round';
+import { addFound, advance, partTotals, POS_KEY, readState, resultOf, scoreOf, SHARED_KEY, skipSenior, type Part, type TeamState } from './logic/round';
 import { NamePart, WordPart } from './Questions';
 import { MazeView } from './MazeView';
 
@@ -51,6 +52,10 @@ export function Game({ content: c, seed, timeLeftMs, paused, untimed, onProgress
   // ---- parts 1-3: a "Show answers & move on" button after a while (never moves on by itself) ----
   const revealAfter = st.part <= 3 ? c.revealAfterMs[st.part - 1] : null;
   const reveal = () => { const part = st.part; change((cur) => advance(cur, part, net.roundElapsedMs(), true)); };
+  // The leader's skip: parts 1-3 move on (answers shown in the banner), the maze goes on with the next senior.
+  useSkipSection(loaded && !timeUp && st.part <= 4,
+    () => (st.part <= 3 ? reveal() : change((cur) => skipSenior(c, cur, st.senior, net.roundElapsedMs()))),
+    st.part === 4 ? c.text.skipSenior : undefined);
   const add = (part: 1 | 2 | 3) => (id: string) => change((cur) => addFound(c, cur, part, id, me.name, net.roundElapsedMs()));
 
   // ---- progress (reporter only, on change) and the end ----

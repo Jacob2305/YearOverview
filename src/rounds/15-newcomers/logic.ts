@@ -68,11 +68,12 @@ export const solvedKey = (cardId: string) => `n-${cardId}`;
 /** Set once a player tapped "Clear stage". */
 export const clearKey = (playerId: string) => `c-${playerId}`;
 
-export interface Solved { by: string }
+/** `shown` = the leader skipped it: the name is shown, no points. */
+export interface Solved { by: string; shown?: boolean }
 
 export interface TeamStatus {
   solved: Record<string, Solved>; // cardId -> who named it
-  solvedCount: number;
+  solvedCount: number; // named by the team (not the shown ones)
   allSolved: boolean;
   online: NetPlayer[];
   clearedIds: string[]; // online players who tapped Clear stage
@@ -83,14 +84,14 @@ export function teamStatus(shared: Record<string, unknown>, teammates: readonly 
   const solved: Record<string, Solved> = {};
   for (const n of cards) {
     const v = shared[solvedKey(n.id)];
-    if (v) solved[n.id] = { by: typeof v === 'object' && typeof (v as Solved).by === 'string' ? (v as Solved).by : '' };
+    if (v) solved[n.id] = { by: typeof v === 'object' && typeof (v as Solved).by === 'string' ? (v as Solved).by : '', ...((v as Solved).shown === true ? { shown: true } : {}) };
   }
-  const solvedCount = Object.keys(solved).length;
+  const solvedCount = Object.values(solved).filter((x) => !x.shown).length;
   const online = teammates.filter((m) => m.connected);
   const clearedIds = online.filter((m) => shared[clearKey(m.id)]).map((m) => m.id);
   return {
     solved, solvedCount,
-    allSolved: solvedCount === cards.length,
+    allSolved: Object.keys(solved).length === cards.length,
     online, clearedIds,
     allCleared: online.length > 0 && clearedIds.length === online.length,
   };

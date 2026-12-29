@@ -11,6 +11,7 @@ import type { RoundNet, RoundProps } from '../types';
 import type { NewFacesContent } from './content';
 import { createFakeNet } from '../../ui/fakeNet';
 import { useFinishOnce } from '../../ui/hooks';
+import { useSkipSection } from '../../ui/skipSection';
 import { isRightAnswer } from './logic/answer';
 import { ALL_PINS, frameResult, type FrameResult } from './logic/bowling';
 import {
@@ -26,6 +27,8 @@ import { css, fill, frameText, HintModal, keepAboveKeyboard, TeamList } from './
 interface FrameState { ball: number; rolls: number[]; standing: number[]; message: string; result: FrameResult | null; rolling: boolean; thrown?: boolean }
 let ballCount = 0;
 const newFrame = (): FrameState => ({ ball: ++ballCount, rolls: [], standing: [...ALL_PINS], message: '', result: null, rolling: true });
+
+const SKIP_KEY = 'skip-question';
 
 export function Game({ content: c, timeLeftMs, paused, untimed, onProgress, onFinish, net: givenNet }: RoundProps<NewFacesContent>) {
   // Solo (no net): a team of one over an in-memory store, same code path as a real game.
@@ -92,6 +95,10 @@ export function Game({ content: c, timeLeftMs, paused, untimed, onProgress, onFi
   };
   const openHint = () => { setShowHint(true); save((cur) => withHint(cur, me.name)); };
   const giveUp = () => { save((cur) => withAnswer(cur, me.name, true)); setCelebrate(true); };
+
+  // The leader's skip of the question: a team flag; every phone still on it is told the answer.
+  useSkipSection(!timeUp && rows.some((r) => r.connected && r.stage === 'question'), () => { net.setOnce(SKIP_KEY, true).catch(() => {}); });
+  useEffect(() => { if (loaded && shared[SKIP_KEY] && stage === 'question') giveUp(); });
 
   // ---- Part 2: bowling ----
   const [frame, setFrame] = useState<FrameState>(newFrame);

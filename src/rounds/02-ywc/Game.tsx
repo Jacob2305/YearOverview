@@ -16,6 +16,7 @@ import type { RoundNet, RoundProps } from '../types';
 import type { Team, YwcContent } from './content';
 import { createFakeNet } from '../../ui/fakeNet';
 import { useFinishOnce } from '../../ui/hooks';
+import { useSkipSection } from '../../ui/skipSection';
 import { couchCount, makeSetup, minTurns } from './logic/couch';
 import {
   circleSeed, colourKey, everyoneDone, finalResult, newerRecord, recordKey, saveRecord, statusOf, teamColour, teamRows, teamScore,
@@ -24,6 +25,8 @@ import {
 import { CouchPlay, TeamPick } from './Couch';
 import { ThemeQuestion, ThemeReveal } from './Theme';
 import { css, Spectate, TeamList } from './parts';
+
+const SKIP_KEY = 'skip-theme';
 
 export function Game({ content: c, seed, timeLeftMs, paused, untimed, onProgress, onFinish, net: givenNet }: RoundProps<YwcContent>) {
   // Solo (no net): a team of one over an in-memory store, same code path as a real game.
@@ -70,6 +73,10 @@ export function Game({ content: c, seed, timeLeftMs, paused, untimed, onProgress
     if (!isLeader || colour) return;
     net.setOnce(colourKey, t).then((first) => { if (first) startCouch(t); }).catch(() => {});
   };
+
+  // The leader's skip of the theme question: a team flag; every phone still on it shows the answer.
+  useSkipSection(!timeUp && rows.some((r) => r.connected && r.status === 'theme'), () => { net.setOnce(SKIP_KEY, true).catch(() => {}); });
+  useEffect(() => { if (loaded && shared[SKIP_KEY] && status === 'theme') save({ s1: 2 }); });
 
   // Local screen steps (a reload shows the answer screen again, which is fine).
   const [continued, setContinued] = useState(false); // tapped Continue on the answer screen

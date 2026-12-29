@@ -10,6 +10,7 @@ import type { RoundNet, RoundProps } from '../types';
 import type { SecretAngelContent } from './content';
 import { createFakeNet } from '../../ui/fakeNet';
 import { useFinishOnce } from '../../ui/hooks';
+import { useSkipSection } from '../../ui/skipSection';
 import { doneKey, isFinished, judge, namedKey, progressNote, resultFor, scoreFor, teamStatus, type Named, type Verdict } from './logic';
 import { css, GlassesPhoto, keepAboveKeyboard, WaitingCard } from './parts';
 
@@ -45,6 +46,8 @@ export function Game({ content: c, timeLeftMs, onProgress, onFinish, net: givenN
     setLocal((l) => ({ ...l, [namedKey]: l[namedKey] ?? value }));
     net.setOnce(namedKey, value).catch(() => {});
   };
+  // The leader's skip: show the answer (no points).
+  useSkipSection(loaded && !timeUp && !status.named, () => { net.setOnce(namedKey, { by: '', shown: true }).catch(() => {}); });
   const tapDone = () => {
     const key = doneKey(me.id);
     setLocal((l) => ({ ...l, [key]: true }));

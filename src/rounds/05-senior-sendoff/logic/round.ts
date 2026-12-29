@@ -68,10 +68,20 @@ export function addFound(c: SeniorSendoffContent, cur: TeamState, part: 1 | 2 | 
 /** The senior reached their college: next senior, next player. */
 export function deliver(c: SeniorSendoffContent, cur: TeamState, senior: number, by: string, now: number): TeamState | undefined {
   if (cur.part !== 4 || cur.senior !== senior) return undefined;
-  const delivered = [...cur.delivered, { s: senior, at: now, by }];
-  const last = senior + 1 >= c.maze.seniors.length;
+  return nextSenior(c, { ...cur, delivered: [...cur.delivered, { s: senior, at: now, by }] }, now);
+}
+
+/** The leader skips this senior (stuck in the maze): no points for them, on to the next one. */
+export function skipSenior(c: SeniorSendoffContent, cur: TeamState, senior: number, now: number): TeamState | undefined {
+  if (cur.part !== 4 || cur.senior !== senior) return undefined;
+  return nextSenior(c, cur, now);
+}
+
+/** Next senior, next player; after the last one the maze is over. */
+function nextSenior(c: SeniorSendoffContent, cur: TeamState, now: number): TeamState {
+  const last = cur.senior + 1 >= c.maze.seniors.length;
   return {
-    ...cur, delivered, senior: senior + 1, seniorAt: now, turn: cur.turn + 1, turnAt: now,
+    ...cur, senior: cur.senior + 1, seniorAt: now, turn: cur.turn + 1, turnAt: now,
     ...(last ? { part: 5 as Part, partAt: now } : {}),
   };
 }

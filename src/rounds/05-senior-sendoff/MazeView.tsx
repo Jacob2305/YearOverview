@@ -364,7 +364,7 @@ export function MazeView({ c, maze, st, net, now, savedPos, paused, timeUp, chan
           <div key={lastDelivered.at} className="pop" style={s.celebrate}>{fill(c.text.madeIt, celebrate.name, celebrate.college)}</div>
         )}
         {(done || timeUp) && !celebrate && (
-          <div className="pop" style={s.celebrate}>{done ? `${c.text.allDone}` : c.text.timeUp}<br /><span style={{ fontSize: 16, fontWeight: 700 }}>{c.text.waiting}</span></div>
+          <div className="pop" style={s.celebrate}>{!done ? c.text.timeUp : st.delivered.length >= m.seniors.length ? c.text.allDone : c.text.mazeOver}<br /><span style={{ fontSize: 16, fontWeight: 700 }}>{c.text.waiting}</span></div>
         )}
       </div>
     </div>

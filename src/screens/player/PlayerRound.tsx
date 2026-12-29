@@ -6,12 +6,14 @@
 // game is over while the team still plays shows a "waiting for your team"
 // spectate card (the round's TeammateView if it has one) until the round ends.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createRoundNet, requestPass, saveRoundStats, submitRound, type Fb, type Room, type Submission } from '../../core/room';
+import { actingLeader, createRoundNet, requestPass, saveRoundStats, setGo, skipKey, submitRound, type Fb, type Room, type Submission } from '../../core/room';
 import type { PlannedRound } from '../../core/plan';
 import { clampScore } from '../../core/scoring';
 import type { RoundResult } from '../../rounds/types';
 import { RoundLoader, TeamBadge } from '../shared';
 import { gameConfig } from '../../config/game.config';
+import { trackConfig } from '../../config/track.config';
+import { SkipSectionContext, type SkipSection } from '../../ui/skipSection';
 
 /** How long "✅ That's right!" shows before the "You're done" card. */
 const FINISH_BANNER_MS = 1500;
@@ -114,6 +116,17 @@ export function PlayerRound({ fb, code, uid, room, round, teamId, timeLeftMs }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [everyonePlays, isReporter, result, sub?.done]);
 
+  // 👑 The leader's "Skip section" (the round says what it does) or "Skip event".
+  const [skip, setSkip] = useState<SkipSection | null>(null);
+  const t = trackConfig.text;
+  const endKey = skipKey(room.teamState[teamId]);
+  const canSkip = actingLeader(room, teamId) === uid && !sub?.done && s.pausedLeftMs == null && timeLeftMs > 0;
+  const askedEnd = endKey != null && room.go[uid] === endKey;
+  const doSkip = () => {
+    if (skip) { if (confirm(t.skipSectionConfirm)) skip.run(); return; }
+    if (endKey && confirm(t.skipToResultsConfirm)) setGo(fb.db, code, uid, endKey).catch((e) => console.warn('Skip not saved', e));
+  };
+
   const shownScore = everyonePlays ? (sub?.done ? sub.score : result?.score) : (result?.score ?? (alreadyDone ? sub?.score : undefined));
 
   return (
@@ -122,6 +135,12 @@ export function PlayerRound({ fb, code, uid, room, round, teamId, timeLeftMs }: 
         <TeamBadge team={room.teams[teamId]} />
         {shownScore != null && <strong style={{ whiteSpace: 'nowrap' }}>✅ {everyonePlays && !sub?.done ? 'Done' : 'Sent'}: {shownScore}</strong>}
         {!everyonePlays && <PassButton fb={fb} code={code} uid={uid} room={room} teamId={teamId} compact />}
+        {canSkip && (
+          // Room on the right for the ☰ button (RoundMenu).
+          <button className="secondary small" onClick={doSkip} disabled={askedEnd} style={{ minHeight: 48, marginRight: 52, marginLeft: 'auto', padding: '4px 10px', fontSize: 16, whiteSpace: 'nowrap', flex: 'none' }}>
+            {askedEnd ? '⏳ …' : skip ? skip.label ?? t.skipSection : t.skipToResults}
+          </button>
+        )}
       </div>
       <div className="round-stage" style={{ flex: 1 }}>
         {alreadyDone ? (
@@ -129,6 +148,7 @@ export function PlayerRound({ fb, code, uid, room, round, teamId, timeLeftMs }: 
             <div><div style={{ fontSize: 64 }}>✅</div><h2>Done! {sub?.score} pts</h2><p>Your results are coming up…</p></div>
           </div>
         ) : (
+          <SkipSectionContext.Provider value={setSkip}>
           <RoundLoader>
             <Game
               key={`${s.attempt}-${uid}`}
@@ -144,6 +164,7 @@ export function PlayerRound({ fb, code, uid, room, round, teamId, timeLeftMs }: 
               net={net}
             />
           </RoundLoader>
+          </SkipSectionContext.Provider>
         )}
         {everyonePlays && result && !alreadyDone && s.pausedLeftMs == null && !showDone && (
           <div className="pop" style={{ position: 'absolute', left: 0, right: 0, top: '30%', zIndex: 45, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>

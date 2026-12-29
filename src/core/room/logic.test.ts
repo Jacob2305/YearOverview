@@ -7,7 +7,7 @@ import {
   buildTeamNext, leaderStarted, stepKey, stopStatus, teamDone, teamLeader, teamTaps, timeLeftMs,
   buildAddTeam, buildBackToTrail, buildDeleteTeam, buildEndGame, buildKickPlayer, buildMarkDone, buildMarkOffline,
   buildRenamePlayer, buildRenameTeam, buildReopenGame, buildResetToLobby, buildSendToStop, buildSetAdjust,
-  buildSetRoundScore, buildSetTimerFactor, buildStartStopNow, buildTeamRequests, buildAssignLateJoiners, buildStartPersonalRoom, scoredStops, replayRequest, backKey, nextAttempt, playerStatus, countedSubs, replayKey, buildReplayAfterEnd,
+  buildSetRoundScore, buildSetTimerFactor, buildStartStopNow, buildTeamRequests, buildAssignLateJoiners, buildStartPersonalRoom, scoredStops, replayRequest, backKey, skipKey, nextAttempt, playerStatus, countedSubs, replayKey, buildReplayAfterEnd,
 } from './logic';
 import { teamTotals } from '../scoring';
 import { normalizeRoom, type Room } from './types';
@@ -778,6 +778,23 @@ describe('the leader takes the team back to the roadmap mid-stop', () => {
     room = apply(room, { [`go/${leader}`]: backKey(room.teamState.t1) });
     room = apply(room, buildTeamAuto(room, plan, 't1', 0, AUTO));
     expect(room.teamState.t1).toMatchObject({ phase: 'trail', roundIndex: 0 });
+  });
+});
+describe('the leader skips to the results mid-stop', () => {
+  it('ends the minigame now, once; only the acting leader counts', () => {
+    let room = started();
+    const leader = actingLeader(room, 't1')!;
+    const other = membersOfTeamIds(room, 't1').find((id) => id !== leader)!;
+    expect(skipKey(room.teamState.t1)).toBeNull(); // not in the intro
+    room = apply(room, buildTeamNext(room, plan, 't1', 0));
+    room = apply(room, { [`go/${other}`]: skipKey(room.teamState.t1) });
+    expect(buildTeamAuto(room, plan, 't1', 100, AUTO)).toBeNull();
+    room = apply(room, { [`go/${leader}`]: skipKey(room.teamState.t1) });
+    room = apply(room, buildTeamAuto(room, plan, 't1', 100, AUTO));
+    expect(room.teamState.t1).toMatchObject({ phase: 'playing', endsAt: 100 });
+    expect(buildTeamAuto(room, plan, 't1', 101, AUTO)).toBeNull(); // the end is not pushed back again
+    room = apply(room, buildTeamAuto(room, plan, 't1', 100 + AUTO.graceMs, AUTO));
+    expect(room.teamState.t1.phase).toBe('results');
   });
 });
 function membersOfTeamIds(room: Room, t: string) { return Object.entries(room.assign).filter(([, x]) => x === t).map(([id]) => id); }

@@ -99,6 +99,11 @@ export const trackConfig = {
     backToRoadmapConfirm: 'Take the whole team back to the roadmap? Progress in this stop is lost.',
     backToRoadmapNote: 'Only 👑 the leader can take the team back to the roadmap.',
     leaveRoom: '🚪 Leave room',
+    // The leader's button at the top during an event (rounds may use their own label, e.g. "Skip senior").
+    skipSection: '⏭ Skip section',
+    skipSectionConfirm: 'Skip this part for the whole team and go to the next one?',
+    skipToResults: '⏭ Skip event',
+    skipToResultsConfirm: 'End this event for the whole team? You keep the points you have so far.',
     keepPlaying: 'Keep playing',
     leaveConfirmOwner: 'Leave and close your personal room? Everyone in it will be sent out.',
     // Personal rooms (a player makes their own room on /play: no host, every stop open)

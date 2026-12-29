@@ -37,7 +37,8 @@ export const namedKey = 'named';
 /** Set once a player tapped "Complete overview". */
 export const doneKey = (playerId: string) => `d-${playerId}`;
 
-export interface Named { by: string }
+/** `shown` = the leader skipped the question: the answer is shown, no points. */
+export interface Named { by: string; shown?: boolean }
 
 export interface TeamStatus {
   named: Named | null; // who named the host, or null
@@ -48,7 +49,7 @@ export interface TeamStatus {
 
 export function teamStatus(shared: Record<string, unknown>, teammates: readonly NetPlayer[]): TeamStatus {
   const v = shared[namedKey];
-  const named = v ? { by: typeof v === 'object' && typeof (v as Named).by === 'string' ? (v as Named).by : '' } : null;
+  const named = v ? { by: typeof v === 'object' && typeof (v as Named).by === 'string' ? (v as Named).by : '', ...((v as Named).shown === true ? { shown: true } : {}) } : null;
   const online = teammates.filter((m) => m.connected);
   const doneIds = online.filter((m) => shared[doneKey(m.id)]).map((m) => m.id);
   return { named, online, doneIds, allDone: online.length > 0 && doneIds.length === online.length };
@@ -61,7 +62,7 @@ export function isFinished(s: TeamStatus): boolean {
 
 /** Score 0-100: the points for naming the host, or 0. */
 export function scoreFor(s: TeamStatus, points: number): number {
-  return s.named ? Math.max(0, Math.min(100, Math.round(points))) : 0;
+  return s.named && !s.named.shown ? Math.max(0, Math.min(100, Math.round(points))) : 0;
 }
 
 /** Host-card line: "Thinking…", then "Named!", then "Finishing 1/3". */
@@ -74,7 +75,7 @@ export function progressNote(s: TeamStatus, c: Pick<SecretAngelContent, 'text'>)
 export function resultFor(s: TeamStatus, c: Pick<SecretAngelContent, 'points' | 'text'>): RoundResult {
   return {
     score: scoreFor(s, c.points),
-    detail: s.named ? c.text.detailNamed : c.text.detailNotNamed,
-    stats: { named: s.named ? 1 : 0 },
+    detail: s.named && !s.named.shown ? c.text.detailNamed : c.text.detailNotNamed,
+    stats: { named: s.named && !s.named.shown ? 1 : 0 },
   };
 }

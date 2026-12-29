@@ -14,6 +14,8 @@ export interface Opening {
   markReady(): void;
   /** If everyone online is ready, ask to open (safe to call often). */
   check(): void;
+  /** The leader skips the practice for the whole team: open after the countdown. */
+  openNow(): void;
   /** Start listening (returns stop). */
   start(): () => void;
 }
@@ -47,6 +49,9 @@ export function watchOpening(net: RoundNet, practiceMs: number, countdownMs: num
       net.setOnce(myKey, true).catch(() => {});
       api.check();
       onChange?.();
+    },
+    openNow() {
+      net.setOnce(OPEN_KEY, Math.round(net.roundElapsedMs() + countdownMs)).catch(() => {});
     },
     check() {
       if (asked) return;

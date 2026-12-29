@@ -9,6 +9,7 @@ import type { VolunteerDayContent } from './content';
 import { GameSurface } from '../../ui/GameSurface';
 import { createFakeNet } from '../../ui/fakeNet';
 import { useFinishOnce } from '../../ui/hooks';
+import { useSkipSection } from '../../ui/skipSection';
 import { createPropClock } from './logic/clock';
 import { awards, roundScore } from './logic/scoring';
 import type { Tool } from './logic/types';
@@ -81,6 +82,7 @@ export function GardenGame({ content: c, seed, durationMs, timeLeftMs, paused, u
   const shared = opening.shared();
   const meReady = isReady(shared, net.me.id);
   const starting = OPEN_KEY in shared;
+  useSkipSection(!open && !starting, () => opening.openNow()); // the leader: straight to the real garden
   const secondsToOpen = Math.max(0, Math.ceil((opening.openAt() - elapsed) / 1000));
 
   const [tool, setTool] = useState<Tool>('seed');
