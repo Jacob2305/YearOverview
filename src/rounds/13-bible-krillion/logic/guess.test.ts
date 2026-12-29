@@ -13,7 +13,7 @@ const judge = (typed: string, rec: PlayerRecord | null = null, confirmed?: numbe
 describe('guesses', () => {
   it('a listed answer locks in with its tier and points', () => {
     expect(judge('lion')).toEqual({ kind: 'lock', shown: 'lion', attempt: { key: 'Lion', t: 'Lion', k: 'plankton', p: 10 } });
-    expect(judge('rock badger')).toMatchObject({ kind: 'lock', attempt: { t: 'Hyrax', k: 'krillion', p: 100 } });
+    expect(judge('rock badger')).toMatchObject({ kind: 'lock', attempt: { t: 'Rock Badger', k: 'deepCut', p: 85 } });
   });
 
   it('a guess not on the list is invalid (no try), empty is empty', () => {
@@ -23,10 +23,10 @@ describe('guesses', () => {
   });
 
   it('a close spelling asks "did you mean", and saying yes locks it in', () => {
-    const v = judge('camle');
+    const v = judge('camal');
     expect(v.kind).toBe('didYouMean');
     if (v.kind !== 'didYouMean') return;
-    expect(judge('camle', null, v.answerIndex)).toMatchObject({ kind: 'lock', shown: 'Camel', attempt: { key: 'Camel' } });
+    expect(judge('camal', null, v.answerIndex)).toMatchObject({ kind: 'lock', shown: 'Camel', attempt: { key: 'Camel' } });
   });
 
   it('an answer already given on this question is "used" (no try), also through did-you-mean', () => {

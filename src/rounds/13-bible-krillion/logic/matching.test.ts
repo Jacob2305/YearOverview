@@ -66,9 +66,9 @@ describe('tiers', () => {
     const tierOf = (id: string, input: string) => { const b = bank(id); const r = b.match(input); return r.kind === 'exact' ? b.answers[r.index].tier : r.kind; };
     expect(tierOf('animal', 'sheep')).toBe('plankton');
     expect(tierOf('animal', 'camel')).toBe('schooler');
-    expect(tierOf('animal', 'bear')).toBe('rare');
-    expect(tierOf('animal', 'ostrich')).toBe('deepCut');
-    expect(tierOf('animal', 'hyrax')).toBe('krillion');
+    expect(tierOf('animal', 'fox')).toBe('rare');
+    expect(tierOf('animal', 'hyrax')).toBe('deepCut');
+    expect(tierOf('animal', 'hoopoe')).toBe('krillion');
   });
 });
 
@@ -77,36 +77,36 @@ describe('matching examples', () => {
     expect(hit('water', 'jordan')).toBe('Jordan River');
     expect(hit('water', 'River Jordan')).toBe('Jordan River');
     expect(hit('water', 'the jordan river')).toBe('Jordan River');
-    expect(hit('water', 'galilee')).toBe('Sea of Galilee');
-    expect(hit('water', 'Lake of Gennesaret')).toBe('Sea of Galilee');
-    expect(hit('water', 'sea of tiberias')).toBe('Sea of Galilee');
-    expect(hit('water', 'salt sea')).toBe('Dead Sea');
-    expect(hit('water', 'red sea')).toBe('Red Sea');
-    expect(hit('water', 'reed sea')).toBe('Sea of Reeds');
-    expect(hit('water', 'kidron')).toBe('Kidron Valley / Kidron Brook');
-    expect(hit('water', 'enrogel')).toBe('En-rogel');
-    expect(hit('water', 'chebar river')).toBe('River Chebar');
-    expect(hit('water', 'Hiddekel')).toBe('Tigris River');
+    expect(hit('water', 'galilee')).toBe('Sea of Galilee / Sea of Tiberias / Lake of Gennesaret');
+    expect(hit('water', 'Lake of Gennesaret')).toBe('Sea of Galilee / Sea of Tiberias / Lake of Gennesaret');
+    expect(hit('water', 'sea of tiberias')).toBe('Sea of Galilee / Sea of Tiberias / Lake of Gennesaret');
+    expect(hit('water', 'salt sea')).toBe('Dead Sea / Salt Sea');
+    expect(hit('water', 'red sea')).toBe('Red Sea / Sea of Reeds');
+    expect(hit('water', 'reed sea')).toBe('Red Sea / Sea of Reeds');
+    expect(hit('water', 'kidron')).toBe('Brook Kidron');
+    expect(hit('water', 'enrogel')).toBe('En Rogel');
+    expect(hit('water', 'chebar river')).toBe('Chebar River');
+    expect(hit('water', 'Hiddekel')).toBe('Tigris River / Hiddekel');
     expect(hit('water', 'jordon')).toBe('~Jordan River');
     expect(hit('water', 'Mississippi')).toBe('no_match');
   });
 
   it('plurals and small words do not matter', () => {
     expect(hit('animal', 'lions')).toBe('Lion');
-    expect(hit('animal', 'a lamb')).toBe('Sheep / Lamb');
-    expect(hit('animal', 'OXEN')).toBe('Cow / Ox / Bull');
-    expect(hit('animal', 'wild ox')).toBe('Wild ox');
-    expect(hit('food', 'lentil')).toBe("Lentils");
-    expect(hit('food', 'olive')).toBe('Olives / Olive oil');
-    expect(hit('food', 'sour wine')).toBe('Vinegar / Sour wine');
+    expect(hit('animal', 'a lamb')).toBe('Sheep / Lamb / Ram / Ewe');
+    expect(hit('animal', 'OXEN')).toBe('Cattle / Cow / Bull / Ox / Calf');
+    expect(hit('animal', 'wild ox')).toBe('Wild Ox / Unicorn');
+    expect(hit('food', 'lentil')).toBe('Lentils / Lentil Stew');
+    expect(hit('food', 'olive')).toBe('Olives');
+    expect(hit('food', 'sour wine')).toBe('Vinegar / Sour Wine');
     expect(hit('food', 'wine')).toBe('Wine');
-    expect(hit('clothing', 'Phylactery')).toBe('Phylacteries');
-    expect(hit('clothing', 'swaddling clothes')).toBe('Swaddling cloths');
-    expect(hit('clothing', 'camel hair')).toBe("Camel's hair garment");
-    expect(hit('weapons', 'bow and arrows')).toBe('Bow and arrow');
-    expect(hit('weapons', 'battleaxe')).toBe('Axe / Battle-axe');
+    expect(hit('clothing', 'Phylacteries')).toBe('Phylactery');
+    expect(hit('clothing', 'swaddling clothes')).toBe('Swaddling Cloths / Strips of Cloth');
+    expect(hit('clothing', 'camel hair')).toBe("Camel's Hair Garment");
+    expect(hit('weapons', 'bow and arrows')).toBe('Bow and Arrow');
+    expect(hit('weapons', 'battleaxe')).toBe('Axe / Battle Axe');
     expect(hit('weapons', 'sword')).toBe('Sword');
-    expect(hit('weapons', 'short sword')).toBe('Dagger / Short sword');
+    expect(hit('weapons', 'short sword')).toBe('Dagger');
   });
 
   it('close spellings ask "did you mean"', () => {

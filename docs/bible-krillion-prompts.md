@@ -1,5 +1,7 @@
 # Bible Krillion (Thanksgiving, November): the owner's prompt lists
 
+**OLD LISTS (kept for reference).** The owner sent new, bigger lists on 2026-12-28; they are in `src/rounds/13-bible-krillion/content.ts`, sorted into the five tiers there.
+
 Pasted by the owner. Tiers per list: Plankton (Obvious) / Mid-Tier (Solid) / Deep Cut (One in a Krillion).
 Numbering below is the owner's (some lists restart). Aliases are separated by " / " or given in parentheses.
 
