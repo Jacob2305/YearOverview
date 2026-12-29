@@ -148,3 +148,25 @@ export function MarkButton({ kind, c, onPress, style }: { kind: 'g' | 'p'; c: To
     </button>
   );
 }
+
+/** NOT IN PERSON MODE on / off, for the whole team. `small` = just the button, during a turn. */
+export function RemoteSwitch({ c, on, onChange, small }: { c: TorontoContent; on: boolean; onChange: (on: boolean) => void; small?: boolean }) {
+  const t = c.text;
+  if (small) return <button className="secondary" onClick={() => onChange(true)} style={{ fontSize: 16, minHeight: 48 }}>{t.remoteButton}</button>;
+  return (
+    <div className="tr-card" style={{ display: 'grid', gap: 6, textAlign: 'center' }}>
+      {on ? (
+        <>
+          <strong style={{ fontSize: 20 }}>✓ {t.remoteOn}</strong>
+          <span style={{ fontSize: 16 }}>{t.remoteOnHelp}</span>
+          <button className="secondary" onClick={() => onChange(false)} style={{ fontSize: 16, minHeight: 48, justifySelf: 'center' }}>{t.remoteOff}</button>
+        </>
+      ) : (
+        <>
+          <button onClick={() => onChange(true)} style={{ fontSize: 20, minHeight: 56 }}>{t.remoteButton}</button>
+          <span style={{ fontSize: 16 }}>{t.remoteHelp}</span>
+        </>
+      )}
+    </div>
+  );
+}

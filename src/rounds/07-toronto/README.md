@@ -36,6 +36,14 @@ Every phone of the team plays at once (`everyonePlays`).
 - When time runs out mid-word, GOT IT still counts for 1 more second (`graceMs`).
 - No sounds (project rule): the last 5 s flash and grow, and phones that support it buzz.
 
+## NOT IN PERSON MODE (playing over a call)
+Anyone taps **NOT IN PERSON MODE** on the get-ready screen (the judge and teammates can also switch it
+on during a turn). It is shared (`remote`), so it changes the whole team's phones:
+- The guesser's phone never shows the word (`screens/RemoteGuesser.tsx`): timer, judge's name, got / passed count. No tilt.
+- Every teammate sees the word and gives hints over the call; the judge has GOT IT / PASS / Undo.
+- The judge's name is in small text on every phone. Turns still change every 60 s.
+"Switch back to in person" is on the get-ready screen.
+
 ## Marking a word: three ways, all the same
 1. **Judge buttons** (main).
 2. **Tilt** (bonus) on the guesser's phone: screen down to the floor = got it, up to the ceiling = pass.

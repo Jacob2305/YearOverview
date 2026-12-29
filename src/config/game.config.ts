@@ -59,7 +59,7 @@ export const gameConfig = {
   // plays on their own phone at once (`everyonePlays` in the round's index.ts).
   everyonePlaysText: {
     phoneIntro: 'Everyone plays on their own phone this round!',
-    phoneIntroSub: 'Stay with your team and keep your phone awake.',
+    phoneIntroSub: 'Stay with your team (or on the call) and keep your phone awake.',
     hostIntro: 'Everyone plays on their own phone this round!',
     finishBanner: "✅ That's right!", // shown for 1.5 s when your game is over, before "You're done"
   },

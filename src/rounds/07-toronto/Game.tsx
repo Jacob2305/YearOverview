@@ -15,11 +15,12 @@ import {
   judgeFor, liveTurn, makeOrder, makePlan, makeTimeline, momentAt, playStartMs, readPlan, turnCount, turnsStarted, type Moment,
 } from './logic/turns';
 import { checkWords, enabledWords, makeDeck } from './logic/words';
-import { PLAN_KEY, savePlan, sendAction, sendSkip, useTeamShared, useTeamStates } from './sync';
+import { PLAN_KEY, readRemote, savePlan, sendAction, sendRemote, sendSkip, useTeamShared, useTeamStates } from './sync';
 import { contentRotation, feedTilt, listenMotion, newTiltState, requestMotion, vibrate, type Sample, type Sign } from './tilt';
-import { css, Flash, useLandscape, type FlashInfo } from './screens/parts';
+import { css, Flash, RemoteSwitch, useLandscape, type FlashInfo } from './screens/parts';
 import { Ready, type Role, type TiltStatus } from './screens/Ready';
 import { Guesser } from './screens/Guesser';
+import { RemoteGuesser } from './screens/RemoteGuesser';
 import { Judge } from './screens/Judge';
 import { Teammate } from './screens/Teammate';
 import { End } from './screens/End';
@@ -78,6 +79,9 @@ export function Game({ content: c, seed, durationMs, timeLeftMs, paused, untimed
   const states = useTeamStates(net);
   const plan = readPlan(shared[PLAN_KEY]) ?? setup.plan;
   const mates = net.teammates;
+  // NOT IN PERSON MODE: the guesser's phone never shows the word (no forehead, no tilt).
+  const remote = readRemote(shared);
+  const setRemote = (on: boolean) => { sendRemote(net, on).catch(() => {}); };
 
   // The round ends by itself once the last turn (and the closing card) is over:
   // momentAt says 'done'. After time-up (host "End now" or the safety cap) keep
@@ -170,7 +174,7 @@ export function Game({ content: c, seed, durationMs, timeLeftMs, paused, untimed
 
   const onReady = () => {
     setReadyTurn(focus);
-    if (!c.tilt.enabled) { setTiltStatus('off'); return; }
+    if (!c.tilt.enabled || remote) { setTiltStatus('off'); return; }
     setTiltStatus('asking');
     // Asked straight inside the tap (iPhones only allow it then).
     requestMotion().then((r) => {
@@ -189,7 +193,7 @@ export function Game({ content: c, seed, durationMs, timeLeftMs, paused, untimed
     if (raw.kind === 'play' && tiltStatus === 'calibrating') setTiltStatus('off');
   }, [raw.kind, tiltStatus]);
 
-  const listening = role === 'guesser' && readyTurn === focus && (tiltStatus === 'calibrating' || tiltStatus === 'on') &&
+  const listening = !remote && role === 'guesser' && readyTurn === focus && (tiltStatus === 'calibrating' || tiltStatus === 'on') &&
     (raw.kind === 'ready' || raw.kind === 'play') && timeLeftMs > 0;
   const statusRef = useRef(tiltStatus);
   statusRef.current = tiltStatus;
@@ -214,12 +218,12 @@ export function Game({ content: c, seed, durationMs, timeLeftMs, paused, untimed
   }, [listening, focus, net, tl, c.tilt, c.vibrate]);
 
   // Tell the team whether tilt works on the guesser's phone.
-  const tiltOn = tiltStatus === 'on';
+  const tiltOn = tiltStatus === 'on' && !remote;
   useEffect(() => {
     if (role === 'guesser') net.sendState({ k: focus, tilt: tiltOn ? 'on' : 'off' });
   }, [role, focus, tiltOn, net]);
   const guesserState = states[guesserId] as { k?: number; tilt?: string } | undefined;
-  const teamNote = raw.kind === 'play' && guesserState?.k === focus && guesserState.tilt === 'off' ? c.text.tiltNoteJudge : null;
+  const teamNote = !remote && raw.kind === 'play' && guesserState?.k === focus && guesserState.tilt === 'off' ? c.text.tiltNoteJudge : null;
 
   // ---- skip my turn (or skip an absent guesser) ----
   const onSkip = raw.kind === 'ready' && (role === 'guesser' || (role === 'judge' && !guesserOnline))
@@ -261,16 +265,23 @@ export function Game({ content: c, seed, durationMs, timeLeftMs, paused, untimed
         tapped={readyTurn === focus} tilt={tiltStatus} onReady={onReady} onSkip={onSkip}
         prevCards={prev} prevName={plan.names[moment.turn - 1] ?? ''}
         onGraceGot={live?.window === 'grace' && iMark ? () => mark('got') : null}
+        remote={remote} onRemote={setRemote}
       />
     );
   } else if (moment.kind === 'play') {
     const canUndo = (liveRec?.c ?? 0) > 0;
-    if (role === 'guesser') {
+    if (role === 'guesser' && remote) {
+      body = <RemoteGuesser c={c} leftMs={moment.leftMs} judgeName={liveJudge ? judgeName : null} cards={hist.turns[moment.turn] ?? []} />;
+    } else if (role === 'guesser') {
       body = <Guesser c={c} word={word} leftMs={moment.leftMs} rotation={rotation} landscape={landscape} halves={iMark} tiltOn={tiltOn} canUndo={canUndo} onMark={mark} />;
     } else if (iMark) {
-      body = <Judge c={c} word={word} leftMs={moment.leftMs} guesserName={guesserName} landscape={landscape} canUndo={canUndo} onMark={mark} note={teamNote} />;
+      body = <Judge c={c} word={word} leftMs={moment.leftMs} guesserName={guesserName} judgeName={judgeName} landscape={landscape} canUndo={canUndo} onMark={mark} note={teamNote} />;
     } else {
       body = <Teammate c={c} word={word} leftMs={moment.leftMs} guesserName={guesserName} judgeName={liveJudge ? judgeName : null} note={teamNote} />;
+    }
+    // Forgot to switch it on before the turn: the judge and teammates still can (never off mid-turn).
+    if (role !== 'guesser' && !remote) {
+      body = <>{body}<div style={{ padding: '0 10px 8px', textAlign: 'center' }}><RemoteSwitch c={c} on={false} onChange={setRemote} small /></div></>;
     }
   } else {
     const s = scoreFor(c, points, Math.max(1, started));

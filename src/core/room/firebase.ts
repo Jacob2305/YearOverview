@@ -39,8 +39,9 @@ export function getFb(name = '[DEFAULT]', isolated = false): Fb {
   if (useEmulator) {
     // Use the page's hostname so phones on the same Wi-Fi reach the laptop's emulator.
     const host = window.location.hostname;
-    connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-    connectDatabaseEmulator(db, host, 9000);
+    // Other ports (only needed if 9000/9099 are taken): VITE_DB_PORT, VITE_AUTH_PORT.
+    connectAuthEmulator(auth, `http://${host}:${import.meta.env.VITE_AUTH_PORT || 9099}`, { disableWarnings: true });
+    connectDatabaseEmulator(db, host, Number(import.meta.env.VITE_DB_PORT || 9000));
   }
   const fb = { app, auth, db };
   cache.set(name, fb);

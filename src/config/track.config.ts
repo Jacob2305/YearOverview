@@ -79,7 +79,7 @@ export const trackConfig = {
     waitingLeader: 'Waiting for 👑',            // + leader name + "to start the next stop"
     lockedFirst: 'Locked: finish',              // + current stop name + "first"
     openNext: '📍 Next stop:',                  // bottom button on the trail, + stop name
-    pausedAll: '⏸ The host paused the game. Look at the big screen!',
+    pausedAll: '⏸ The host paused the game. Hang tight!',
     teamDone: '🎉 Your team finished the whole year!',
     replayButton: '🔁 Play again:',             // + stop name, leader only, on a done stop
     replayNote: 'Your team keeps its better score.',
@@ -109,6 +109,24 @@ export const trackConfig = {
     personalOpen: 'Every stop is open. Play them in any order!',
     personalBack: '🗺️ Roadmap',                  // the room maker's button during a stop
     personalBackConfirm: 'Leave this stop and go back to the roadmap? (Progress in this stop is lost.)',
+    // Spectators: people who only watch the players' screens
+    spectateJoin: '👀 Just watch (spectator)',
+    spectateInstead: '👀 Just spectate',
+    spectateNote: "You won't be a player in any round. When an event starts, you'll see your friends' screens live.",
+    spectateConfirm: 'Stop playing and just watch? You can come back and play any time.',
+    spectateTitle: '👀 Watching',
+    spectatePick: 'Whose screen?',
+    spectateMe: '👀 Spectator',
+    spectatePlay: '🎮 Play',
+    spectateNobody: 'Nobody to watch yet',
+    spectateShare: 'Friends join with the code',  // + the code
+    spectateLoading: 'Getting the screen of',     // + name
+    spectateSlow: "Still nothing? Their phone may be asleep, or they need to refresh the page.",
+    spectateFree: "👀 You'll join",             // + name + spectateFreeEnd
+    spectateFreeEnd: 'when the next event starts',
+    spectateBrowse: 'Until then, look around: tap any stop.',
+    spectateKeepOpen: 'This is your room: keep this page open so the game keeps running.',
+    watchedBy: '👀 Watching you:',               // + names
     // Welcome pop-up on each phone before the first stop opens (shown once per room).
     welcomeEmoji: '🎉',
     welcomeTitle: '2026 is over!',

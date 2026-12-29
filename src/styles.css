@@ -225,3 +225,12 @@ input[type='checkbox'] { width: 24px; height: 24px; min-height: 0; accent-color:
 
 /* Host team cards: a row of smaller tool buttons. */
 .host-tools button { font-size: 16px; padding: 8px 12px; }
+
+/* "👀 Watching you: Amy" on a watched player's screen (never blocks a tap): at the very bottom,
+   or during a minigame ("in-bar") in the free space of the top bar, next to the ☰ button. */
+.watched-by {
+  position: fixed; left: 50%; bottom: calc(2px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90;
+  max-width: 90vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  padding: 1px 10px; border-radius: 999px; background: rgba(30, 24, 40, 0.65); color: #fff; font-size: 13px; font-weight: 700;
+}
+.watched-by.in-bar { left: auto; right: 62px; bottom: auto; top: calc(4px + env(safe-area-inset-top)); transform: none; max-width: 120px; }

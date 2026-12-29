@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFakeNet } from '../../ui/fakeNet';
 import { readTurn, turnKey } from './logic/cards';
 import { makePlan, readPlan } from './logic/turns';
-import { PLAN_KEY, savePlan, sendAction, sendSkip } from './sync';
+import { PLAN_KEY, readRemote, savePlan, sendAction, sendRemote, sendSkip } from './sync';
 
 function team() {
   const members = [{ id: 'g', name: 'Emily', connected: true }, { id: 'j', name: 'Josh', connected: true }, { id: 'x', name: 'Sam', connected: true }];
@@ -35,5 +35,19 @@ describe('sync over a RoundNet', () => {
     expect(readPlan(shared[PLAN_KEY])?.seq).toEqual(['j', 'g', 'x']);
     // Someone who is not the guesser of that turn cannot skip it.
     expect((await sendSkip(judge, p1, 0, 'x', members)).ok).toBe(false);
+  });
+});
+
+describe('NOT IN PERSON MODE', () => {
+  it('is off until a teammate switches it, then on for the whole team, and can go back off', async () => {
+    const fake = createFakeNet({ teams: [{ id: 't1', name: 'A', color: '#000', symbol: '●', members: [
+      { id: 'a', name: 'Ana', connected: true }, { id: 'b', name: 'Ben', connected: true }] }] });
+    let seen: Record<string, unknown> = {};
+    fake.netFor('b').onShared('t1', (s) => { seen = s; });
+    expect(readRemote(seen)).toBe(false);
+    await sendRemote(fake.netFor('a'), true);
+    await vi.waitFor(() => expect(readRemote(seen)).toBe(true));
+    await sendRemote(fake.netFor('b'), false);
+    await vi.waitFor(() => expect(readRemote(seen)).toBe(false));
   });
 });

@@ -21,8 +21,8 @@ import { PlayerRound, PassButton } from './PlayerRound';
 import { TeamPicker } from './TeamPicker';
 import { RoundMenu } from './RoundMenu';
 
-export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
-  fb: Fb; code: string; uid: string; room: Room; plan: PlannedRound[]; onLeave: () => void;
+export function PlayerGameView({ fb, code, uid, room, plan, onLeave, onSpectate }: {
+  fb: Fb; code: string; uid: string; room: Room; plan: PlannedRound[]; onLeave: () => void; onSpectate: () => void;
 }) {
   const now = useServerNow(fb.db);
   const global = room.state.phase;
@@ -112,7 +112,7 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
     return (
       <>
         <PlayerRound fb={fb} code={code} uid={uid} room={room} round={r} teamId={teamId} timeLeftMs={left} />
-        <RoundMenu fb={fb} code={code} uid={uid} room={room} teamId={teamId} onLeave={onLeave} />
+        <RoundMenu fb={fb} code={code} uid={uid} room={room} teamId={teamId} onLeave={onLeave} onSpectate={onSpectate} />
       </>
     );
   }
@@ -172,6 +172,8 @@ export function PlayerGameView({ fb, code, uid, room, plan, onLeave }: {
       <strong style={{ fontSize: 18 }}>{trackConfig.text.personalRoom} <span style={{ fontSize: 24, letterSpacing: 3 }}>{code}</span></strong>
       <span style={{ fontSize: 16 }}>{trackConfig.text.personalJoin} {window.location.host}/play</span>
       <span className="muted" style={{ fontSize: 16 }}>{trackConfig.text.personalOpen}</span>
+      <button className="secondary" onClick={onSpectate} style={{ minHeight: 48 }}>{trackConfig.text.spectateInstead}</button>
+      <span className="muted" style={{ fontSize: 16 }}>{trackConfig.text.spectateNote}</span>
     </div>
   );
   const leaderLine = officialLeader && (

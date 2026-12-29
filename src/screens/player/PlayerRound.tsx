@@ -156,7 +156,7 @@ export function PlayerRound({ fb, code, uid, room, round, teamId, timeLeftMs }: 
         {s.pausedLeftMs != null && !alreadyDone && (
           // Covers the game (and blocks taps) while the host has paused.
           <div style={{ position: 'absolute', inset: 0, zIndex: 50, display: 'grid', placeItems: 'center', textAlign: 'center', background: 'rgba(255, 246, 230, 0.88)', padding: 20 }}>
-            <div className="card pop" style={{ padding: '20px 28px' }}><div style={{ fontSize: 64 }}>⏸</div><h2 style={{ margin: 0 }}>Paused</h2><p style={{ margin: '6px 0 0' }}>Look at the big screen!</p></div>
+            <div className="card pop" style={{ padding: '20px 28px' }}><div style={{ fontSize: 64 }}>⏸</div><h2 style={{ margin: 0 }}>Paused</h2><p style={{ margin: '6px 0 0' }}>The game goes on in a moment.</p></div>
           </div>
         )}
       </div>

@@ -4,8 +4,8 @@ import type { TorontoContent } from '../content';
 import type { Word } from '../logic/words';
 import { FitText, MarkButton, Timer } from './parts';
 
-export function Judge({ c, word, leftMs, guesserName, landscape, canUndo, onMark, note }: {
-  c: TorontoContent; word: Word | null; leftMs: number; guesserName: string; landscape: boolean;
+export function Judge({ c, word, leftMs, guesserName, judgeName, landscape, canUndo, onMark, note }: {
+  c: TorontoContent; word: Word | null; leftMs: number; guesserName: string; judgeName: string | null; landscape: boolean;
   canUndo: boolean; onMark: (k: 'got' | 'pass' | 'undo') => void; note: string | null;
 }) {
   const t = c.text;
@@ -21,7 +21,10 @@ export function Judge({ c, word, leftMs, guesserName, landscape, canUndo, onMark
   return (
     <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div className="tr-top" style={landscape ? { padding: '6px 10px' } : undefined}>
-        <span>⚖️ {t.guesser} {guesserName}</span>
+        <span>
+          🙆 {t.guesser} {guesserName}
+          {judgeName && <span style={{ display: 'block', fontSize: 16, fontWeight: 700 }}>⚖️ {t.judge} {judgeName} ({t.you})</span>}
+        </span>
         <Timer leftMs={leftMs} warnSeconds={c.warnSeconds} />
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: landscape ? 'row' : 'column', gap: 10, padding: '0 10px 10px' }}>

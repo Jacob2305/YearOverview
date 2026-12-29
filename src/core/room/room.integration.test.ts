@@ -9,19 +9,22 @@ import {
   actingLeader, buildEndGame, buildPass, buildSetLeader, buildShuffleTeams, buildSkipRound, buildStartGame, buildTeamAuto,
   buildTeamNext, createRoundNet, deleteRoom, normalizeRoom, saveRoundStats, setGo, stepKey, teamOf, type Room,
   buildBackToTrail, buildKickPlayer, buildMarkDone, buildMarkOffline, buildRenamePlayer, buildReopenGame,
-  buildSendToStop, buildSetRoundScore, buildSetTimerFactor, resetRoomToLobby, buildTeamRequests, requestTeam,
+  buildSendToStop, buildSetRoundScore, buildSetTimerFactor, resetRoomToLobby, buildTeamRequests, requestTeam, membersOfTeam, buildAssignLateJoiners,
 } from '.';
 
-const config = { apiKey: 'demo-key', projectId: 'demo-cbm-youth', databaseURL: 'http://127.0.0.1:9000?ns=demo-cbm-youth-default-rtdb' };
+// Other ports (if 9000/9099 are taken): VITE_DB_PORT, VITE_AUTH_PORT.
+const DB_PORT = Number(process.env.VITE_DB_PORT || 9000);
+const AUTH_PORT = Number(process.env.VITE_AUTH_PORT || 9099);
+const config = { apiKey: 'demo-key', projectId: 'demo-cbm-youth', databaseURL: `http://127.0.0.1:${DB_PORT}?ns=demo-cbm-youth-default-rtdb` };
 const apps: FirebaseApp[] = [];
 
 async function client(name: string) {
   const app = initializeApp(config, name + Math.random());
   apps.push(app);
   const auth = getAuth(app);
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectAuthEmulator(auth, `http://127.0.0.1:${AUTH_PORT}`, { disableWarnings: true });
   const db = getDatabase(app);
-  connectDatabaseEmulator(db, '127.0.0.1', 9000);
+  connectDatabaseEmulator(db, '127.0.0.1', DB_PORT);
   const { user } = await signInAnonymously(auth);
   return { db, uid: user.uid };
 }
@@ -363,6 +366,42 @@ describe('database rules', () => {
     expect((await get(ref(host.db, `net/${CODE}`))).exists()).toBe(false);
     // start again so the delete test below has multiplayer data to remove
     await set(ref(players[0].db, `net/${CODE}/x-0/${teamOf(room, players[0].uid)}/shared/k`), 1);
+  });
+
+  it('spectators: a player can switch to watching and back, is never on a team list, and screens are private to their owner', async () => {
+    const p = players[1], other = players[2];
+    const at = (db: Database, path: string) => ref(db, path);
+    // the same swap joinAsSpectator does, in one update
+    await update(at(p.db, `rooms/${CODE}`), {
+      [`spectators/${p.uid}`]: { name: 'Watcher', joinedAt: 5, connected: true },
+      [`players/${p.uid}`]: null, [`go/${p.uid}`]: null, [`ready/${p.uid}`]: null,
+    });
+    let room = await read();
+    expect(room.players[p.uid]).toBeUndefined();
+    expect(room.spectators[p.uid].name).toBe('Watcher');
+    for (const t of Object.keys(room.teams)) expect(membersOfTeam(room, t).some((m) => m.id === p.uid)).toBe(false);
+    expect(Object.keys(buildAssignLateJoiners({ ...room, state: { ...room.state, phase: 'game' } }) ?? {})).not.toContain(`assign/${p.uid}`);
+
+    // whose screen they watch: only they can say
+    await set(at(p.db, `rooms/${CODE}/spectators/${p.uid}/watching`), other.uid);
+    await denied(set(at(other.db, `rooms/${CODE}/spectators/${p.uid}/watching`), players[0].uid));
+    await denied(set(at(p.db, `rooms/${CODE}/spectators/${p.uid}/hack`), 1));
+
+    // a player sends only their own screen; a spectator sends none
+    const shot = { key: { id: 1, html: '<b>👑</b>' }, w: 375, h: 667 };
+    await set(at(other.db, `net/${CODE}/screens/${other.uid}`), shot);
+    await update(at(other.db, `net/${CODE}/screens/${other.uid}`), { patch: { id: 1, a: 3, z: 4, mid: 'x' }, w: 375, h: 667 });
+    expect((await get(at(p.db, `net/${CODE}/screens/${other.uid}/patch/mid`))).val()).toBe('x');
+    await denied(set(at(p.db, `net/${CODE}/screens/${other.uid}`), shot));
+    await denied(set(at(p.db, `net/${CODE}/screens/${p.uid}`), shot));
+    await set(at(other.db, `net/${CODE}/screens/${other.uid}`), null);
+
+    // back to playing
+    await set(at(p.db, `rooms/${CODE}/players/${p.uid}`), { name: 'Watcher', joinedAt: 6, connected: true });
+    await set(at(p.db, `rooms/${CODE}/spectators/${p.uid}`), null);
+    room = await read();
+    expect(room.players[p.uid].name).toBe('Watcher');
+    expect(room.spectators).toEqual({});
   });
 
   it('host can delete the room and its multiplayer data', async () => {

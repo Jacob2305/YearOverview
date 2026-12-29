@@ -33,7 +33,8 @@ export function ZoomSignIn({ ui }: { ui: Ui }) {
   const close = () => { ui.edit(null); ui.setTyped({ email: '', pass: '', signInError: false }); ui.setZoomApp(false); };
   const box = (field: Field, shown: string, placeholder: string): ReactNode => (
     <button className={`z-box${ui.editing === field ? ' on' : ''}`} onClick={() => ui.edit(field)}>
-      {shown ? <span>{shown}</span> : ui.editing !== field && <span className="ph">{placeholder}</span>}
+      {/* data-private: never sent to spectators' phones */}
+      {shown ? <span data-private>{shown}</span> : ui.editing !== field && <span className="ph">{placeholder}</span>}
       {ui.editing === field && <span className="z-caret" />}
     </button>
   );

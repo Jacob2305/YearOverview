@@ -50,6 +50,11 @@ export interface PlayerEntry {
   connected: boolean;
 }
 
+/** Somebody who only watches: never on a team, never waited for, not in `players`. */
+export interface SpectatorEntry extends PlayerEntry {
+  watching?: string | null; // uid of the player whose screen they see (that phone then sends it)
+}
+
 /** Written by the team's phone holder during a round. */
 export interface Submission {
   by: string;
@@ -65,6 +70,7 @@ export interface Room {
   meta: RoomMeta;
   state: RoomState;
   players: Record<string, PlayerEntry>;
+  spectators: Record<string, SpectatorEntry>;  // uid -> people who only watch (their own node, so no player logic sees them)
   teams: Record<string, TeamInfo>;
   assign: Assignments;
   holders: Record<string, string>;             // teamId -> uid
@@ -102,6 +108,7 @@ export function normalizeRoom(raw: any): Room | null {
     meta: raw.meta,
     state: raw.state,
     players: namedOnly(raw.players),
+    spectators: namedOnly(raw.spectators),
     teams: raw.teams ?? {},
     assign: raw.assign ?? {},
     holders: raw.holders ?? {},
@@ -122,6 +129,6 @@ export function normalizeRoom(raw: any): Room | null {
 }
 
 /** Players without a name are leftovers (e.g. a removed phone marking itself offline): ignore them. */
-function namedOnly(players: Record<string, PlayerEntry> | undefined): Record<string, PlayerEntry> {
+function namedOnly<P extends PlayerEntry>(players: Record<string, P> | undefined): Record<string, P> {
   return Object.fromEntries(Object.entries(players ?? {}).filter(([, p]) => typeof p?.name === 'string'));
 }

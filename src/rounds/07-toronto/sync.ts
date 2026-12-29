@@ -2,6 +2,7 @@
 // Shared keys of a team:
 //   plan     { seq: [guesser id per turn], names: [their names] }   first phone writes it
 //   t-<turn> { v, c, r }   see logic/cards.ts                       changed in transactions
+//   remote   { on }        NOT IN PERSON MODE, anyone on the team can switch it
 // Each phone also sends a tiny state: { tilt: 'on' | 'off' } so the judge knows.
 import { useEffect, useState } from 'react';
 import type { NetPlayer, RoundNet } from '../types';
@@ -9,6 +10,17 @@ import { applyAction, turnKey, type Action, type TurnRec } from './logic/cards';
 import { readPlan, skipTurn, type MarkWindow, type TeamPlan } from './logic/turns';
 
 export const PLAN_KEY = 'plan';
+export const REMOTE_KEY = 'remote';
+
+/** Is NOT IN PERSON MODE on for my team? (off until somebody taps it) */
+export function readRemote(shared: Record<string, unknown>): boolean {
+  return (shared[REMOTE_KEY] as { on?: unknown } | undefined)?.on === true;
+}
+
+/** Switch NOT IN PERSON MODE for the whole team. */
+export function sendRemote(net: RoundNet, on: boolean) {
+  return net.updateShared<{ on: boolean }>(REMOTE_KEY, () => ({ on }));
+}
 
 /** Every shared value of my team, live. */
 export function useTeamShared(net: RoundNet): Record<string, unknown> {

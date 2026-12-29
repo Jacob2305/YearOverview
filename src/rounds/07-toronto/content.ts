@@ -3,7 +3,7 @@
 
 export const content = {
   title: 'Toronto: Hebrews Word Hints',
-  instructions: 'One phone on your forehead, screen facing your team. Your team gives spoken hints (no acting!). Everyone gets one turn.',
+  instructions: 'One phone on your forehead, screen facing your team. Your team gives spoken hints (no acting!). Everyone gets one turn. Playing on a call? Tap NOT IN PERSON MODE.',
 
   // ---------------------------------------------------------------- timing
   turnSeconds: 60,     // one guesser's turn
@@ -105,6 +105,7 @@ export const content = {
     guesser: 'Guessing:',
     judge: 'Judge:',
     judgeWord: 'judge',
+    you: 'you',
     noJudge: 'No judge: tap the halves of the phone',
     recapTitle: 'Last turn',
     got: 'got',
@@ -120,6 +121,16 @@ export const content = {
     mostPassed: '😅 Most passed word:',
     mostPasses: '🙈 Most passes:',
     noScores: 'No scores yet.',
+    // NOT IN PERSON MODE (playing over a call): the word is hidden on the guesser's
+    // own phone, everyone else sees it, and the judge marks GOT IT / PASS.
+    remoteButton: '📞 NOT IN PERSON MODE',
+    remoteHelp: 'Playing over a call? This hides the word on the guesser\'s phone.',
+    remoteOn: '📞 NOT IN PERSON MODE is on',
+    remoteOnHelp: 'The guesser can\'t see the word. Everyone else can.',
+    remoteOff: 'Switch back to in person',
+    remoteGuess: 'Your team can see the word. Listen to their hints and say your guess!',
+    remoteReady: 'Stay on the call: your team will give you hints.',
+    remoteNoJudge: 'Nobody else is online to judge yet.',
     perTurn: 'per turn',
     turns: 'turns',
   },

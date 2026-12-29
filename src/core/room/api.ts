@@ -73,23 +73,45 @@ export async function joinRoom(fb: Fb, code: string, name: string): Promise<stri
   } else {
     await set(meRef, { name, joinedAt: serverTimestamp(), connected: true });
   }
-  keepPresence(fb.db, code, user.uid);
+  // Playing now, so not watching any more.
+  await remove(roomRef(fb.db, code, `spectators/${user.uid}`)).catch(() => {});
+  await keepPresence(fb.db, code, user.uid, 'players');
   return user.uid;
+}
+
+/**
+ * Join (or re-join) as a spectator, or stop playing and only watch: one update
+ * swaps the entries, so the room never sees them as both or as neither.
+ */
+export async function joinAsSpectator(fb: Fb, code: string, name: string): Promise<string> {
+  const user = await ensureSignedIn(fb);
+  await stopPresence(fb.db, code, user.uid);
+  await update(roomRef(fb.db, code), {
+    [`spectators/${user.uid}`]: { name, joinedAt: serverTimestamp(), connected: true },
+    [`players/${user.uid}`]: null, [`go/${user.uid}`]: null, [`ready/${user.uid}`]: null,
+  });
+  await keepPresence(fb.db, code, user.uid, 'spectators');
+  return user.uid;
+}
+
+/** Spectator: whose screen I'm looking at (that player's phone then sends it). */
+export async function setWatching(db: Database, code: string, uid: string, target: string | null) {
+  await set(roomRef(db, code, `spectators/${uid}/watching`), target);
 }
 
 const presenceWatchers = new Map<string, () => void>();
 
 /** Marks the player connected whenever their phone (re)connects, and offline when it drops. */
-function keepPresence(db: Database, code: string, uid: string) {
+async function keepPresence(db: Database, code: string, uid: string, list: 'players' | 'spectators') {
+  await stopPresence(db, code, uid);
   const key = `${code}/${uid}`;
-  presenceWatchers.get(key)?.();
   const connRef = ref(db, '.info/connected');
   const stop = onValue(connRef, async (snap) => {
     if (snap.val() !== true) return;
-    const c = roomRef(db, code, `players/${uid}/connected`);
+    const c = roomRef(db, code, `${list}/${uid}/connected`);
     await onDisconnect(c).set(false);
     // Only mark connected if the room/player still exists (host may have removed us).
-    if ((await get(roomRef(db, code, `players/${uid}/name`))).exists()) await set(c, true);
+    if ((await get(roomRef(db, code, `${list}/${uid}/name`))).exists()) await set(c, true);
   });
   presenceWatchers.set(key, stop);
 }
@@ -140,7 +162,8 @@ export async function stopPresence(db: Database, code: string, uid: string) {
   const key = `${code}/${uid}`;
   presenceWatchers.get(key)?.();
   presenceWatchers.delete(key);
-  await onDisconnect(roomRef(db, code, `players/${uid}/connected`)).cancel().catch(() => {});
+  await Promise.all(['players', 'spectators'].map((list) =>
+    onDisconnect(roomRef(db, code, `${list}/${uid}/connected`)).cancel().catch(() => {})));
 }
 
 /** Player: leave the room for good (their entry and taps go; the host engine treats them as gone). */
@@ -150,6 +173,7 @@ export async function leaveRoom(db: Database, code: string, uid: string) {
     remove(roomRef(db, code, `go/${uid}`)).catch(() => {}),
     remove(roomRef(db, code, `ready/${uid}`)).catch(() => {}),
   ]);
+  await remove(roomRef(db, code, `spectators/${uid}`)).catch(() => {});
   await remove(roomRef(db, code, `players/${uid}`));
 }
 

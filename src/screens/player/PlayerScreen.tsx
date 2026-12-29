@@ -1,14 +1,19 @@
 // /play — the phone screen. Join with a code and first name, then follow the game.
 // Refreshing or locking the phone brings you back to the same room, team and phase.
 import { useEffect, useMemo, useState } from 'react';
-import { createRoom, deleteRoom, ensureSignedIn, getFb, isPersonal, joinRoom, leaveRoom, roomExists, stopPresence, useRoom, type Fb } from '../../core/room';
+import {
+  applyUpdates, buildBackToTrail, createRoom, deleteRoom, ensureSignedIn, getFb, isPersonal, joinAsSpectator, joinRoom, leaveRoom, membersOfTeam, roomExists,
+  stopPresence, teamOf, useRoom, type Fb,
+} from '../../core/room';
 import { trackConfig } from '../../config/track.config';
 import { getPlan } from '../../core/plan';
 import { Center, useWakeLock } from '../shared';
 import { PlayerGameView } from './PlayerGameView';
 import { PersonalHost } from './PersonalHost';
+import { SpectatorView } from './SpectatorView';
+import { shareMyScreen } from '../../core/screen/share';
 
-interface Saved { code: string; name: string }
+interface Saved { code: string; name: string; spectator?: boolean }
 
 export function PlayerScreen() {
   const params = new URLSearchParams(window.location.search);
@@ -33,12 +38,12 @@ export function PlayerScreen() {
     if (!uid || joined) return;
     // A dev phone always follows the code in its URL, not an old saved room.
     const devTarget = devName && params.get('code') ? { code: params.get('code')!.toUpperCase(), name: devName } : null;
-    const target = devTarget ?? saved;
-    if (target) join(target.code, target.name, true);
+    const target: Saved | null = devTarget ?? saved;
+    if (target) join(target.code, target.name, true, target.spectator);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
-  async function join(code: string, name: string, silent = false) {
+  async function join(code: string, name: string, silent = false, spectator = false) {
     setError('');
     code = code.trim().toUpperCase();
     name = name.trim().slice(0, 20);
@@ -49,8 +54,8 @@ export function PlayerScreen() {
         setSaved(null);
         return setError(silent ? '' : `No room called ${code}. Check the code on the big screen.`);
       }
-      await joinRoom(fb, code, name);
-      const s = { code, name };
+      await (spectator ? joinAsSpectator(fb, code, name) : joinRoom(fb, code, name));
+      const s: Saved = { code, name, ...(spectator ? { spectator } : {}) };
       localStorage.setItem(storageKey, JSON.stringify(s));
       setSaved(s);
       setJoined(true);
@@ -77,6 +82,18 @@ export function PlayerScreen() {
     setJoined(false);
   }
 
+  // Stop playing and only watch. The rest of the team plays on without me.
+  async function spectate() {
+    if (!saved || !uid || !room || !confirm(trackConfig.text.spectateConfirm)) return;
+    await join(saved.code, saved.name, true, true);
+    // My own room and nobody else is playing: don't leave an empty minigame running.
+    const team = teamOf(room, uid);
+    const phase = team ? room.teamState[team]?.phase : undefined;
+    if (team && room.meta.hostUid === uid && (phase === 'intro' || phase === 'playing') && membersOfTeam(room, team).length === 1) {
+      await applyUpdates(fb.db, saved.code, buildBackToTrail(room, plan, team)).catch((e) => console.warn('Back to trail failed', e));
+    }
+  }
+
   // The player taps Leave: off the room for good. The maker of a personal room closes it for everyone.
   async function leaveForGood() {
     if (!saved || !uid) return leave();
@@ -96,7 +113,7 @@ export function PlayerScreen() {
   useEffect(() => {
     if (!joined || room === undefined) return;
     if (room === null) { setError('That game has ended.'); leave(); }
-    else if (uid && !room.players[uid]) {
+    else if (uid && !room.players[uid] && !room.spectators[uid]) {
       setError('You were removed by the host. You can join again with the code.');
       setJoined(false);
       if (saved) stopPresence(fb.db, saved.code, uid);
@@ -113,6 +130,18 @@ export function PlayerScreen() {
     setSaved(s);
   }, [roomName, saved, storageKey]);
 
+  // Somebody is watching this phone: send what is on it (only then).
+  const playing = !!uid && joined && !!room?.players[uid];
+  const watchers = playing ? Object.values(room.spectators).filter((s) => s.connected && s.watching === uid).map((s) => s.name) : [];
+  const watched = watchers.length > 0;
+  const myTeam = playing ? teamOf(room, uid) : null;
+  const inMinigame = !!room && room.state.phase === 'game' && !!myTeam && room.teamState[myTeam]?.phase === 'playing';
+  const code = saved?.code;
+  useEffect(() => {
+    if (!watched || !uid || !code) return;
+    return shareMyScreen(fb.db, code, uid);
+  }, [watched, uid, code, fb.db]);
+
   const plan = useMemo(() => getPlan(room?.meta.timerFactor ?? 1), [room?.meta.timerFactor]);
 
   if (!uid) return <Center><h2>Connecting…</h2>{error && <p>{error}</p>}</Center>;
@@ -122,7 +151,15 @@ export function PlayerScreen() {
   if (!room) return <Center><h2>Loading…</h2></Center>;
   return (
     <>
-      <PlayerGameView fb={fb} code={saved.code} uid={uid} room={room} plan={plan} onLeave={leaveForGood} />
+      {room.spectators[uid] && !room.players[uid]
+        ? <SpectatorView fb={fb} code={saved.code} uid={uid} room={room} plan={plan} onPlay={() => join(saved.code, saved.name, true)} onLeave={leaveForGood} />
+        : <PlayerGameView fb={fb} code={saved.code} uid={uid} room={room} plan={plan} onLeave={leaveForGood} onSpectate={spectate} />}
+      {/* So nobody is watched without knowing it. Never in the way of a tap. */}
+      {watched && (
+        <div className={`watched-by${inMinigame ? ' in-bar' : ''}`} data-not-shared>
+          {inMinigame ? '👀' : trackConfig.text.watchedBy} {watchers.join(', ')}
+        </div>
+      )}
       {/* My own personal room: this phone is the host. */}
       {isPersonal(room) && room.meta.hostUid === uid && <PersonalHost fb={fb} code={saved.code} uid={uid} room={room} plan={plan} />}
     </>
@@ -131,7 +168,7 @@ export function PlayerScreen() {
 
 function JoinForm({ initialCode, initialName, error, onJoin, onCreate }: {
   initialCode: string; initialName: string; error: string;
-  onJoin: (code: string, name: string) => void; onCreate: (name: string) => Promise<void>;
+  onJoin: (code: string, name: string, silent?: boolean, spectator?: boolean) => Promise<void>; onCreate: (name: string) => Promise<void>;
 }) {
   const [code, setCode] = useState(initialCode.toUpperCase());
   const [name, setName] = useState(initialName);
@@ -162,6 +199,12 @@ function JoinForm({ initialCode, initialName, error, onJoin, onCreate }: {
         </label>
         <button type="submit" className="big" disabled={busy || code.length < 4 || !name.trim()}>
           {busy ? 'Joining…' : "Let's go!"}
+        </button>
+        <button
+          type="button" className="secondary" disabled={busy || code.length < 4 || !name.trim()} style={{ minHeight: 48 }}
+          onClick={async () => { setBusy(true); await onJoin(code, name, false, true); setBusy(false); }}
+        >
+          {trackConfig.text.spectateJoin}
         </button>
         {error && <div style={{ color: 'var(--bad)', fontWeight: 700 }}>⚠️ {error}</div>}
       </form>

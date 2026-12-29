@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { trackConfig } from '../../config/track.config';
 import { actingLeader, backKey, setGo, type Fb, type Room } from '../../core/room';
 
-export function RoundMenu({ fb, code, uid, room, teamId, onLeave }: {
-  fb: Fb; code: string; uid: string; room: Room; teamId: string; onLeave: () => void;
+export function RoundMenu({ fb, code, uid, room, teamId, onLeave, onSpectate }: {
+  fb: Fb; code: string; uid: string; room: Room; teamId: string; onLeave: () => void; onSpectate: () => void;
 }) {
   const t = trackConfig.text;
   const [open, setOpen] = useState(false);
@@ -43,6 +43,7 @@ export function RoundMenu({ fb, code, uid, room, teamId, onLeave }: {
         {isLeader
           ? <button className="big" onClick={back} disabled={!key || asked}>{asked ? '⏳ …' : t.backToRoadmapStop}</button>
           : <div className="muted" style={{ fontSize: 16, textAlign: 'center' }}>{t.backToRoadmapNote}</div>}
+        <button className="secondary big" onClick={() => { setOpen(false); onSpectate(); }}>{t.spectateInstead}</button>
         <button className="secondary big" onClick={() => { setOpen(false); onLeave(); }}>{t.leaveRoom}</button>
         <button className="secondary big" onClick={() => setOpen(false)}>{t.keepPlaying}</button>
       </div>

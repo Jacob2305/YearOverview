@@ -22,6 +22,18 @@
           }
         },
 
+        "spectators": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('meta').exists()",
+            ".validate": "newData.hasChildren(['name', 'joinedAt', 'connected'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "connected": { ".validate": "newData.isBoolean()" },
+            "watching": { ".validate": "newData.isString() && newData.val().length <= 128" },
+            "$other": { ".validate": false }
+          }
+        },
+
         "subs": {
           "$roundId": {
             "$teamId": {
@@ -96,6 +108,27 @@
       "$code": {
         ".read": "auth != null",
         ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() === auth.uid",
+        "screens": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('rooms').child($code).child('players').child($uid).exists())",
+            ".validate": "newData.hasChildren(['key', 'w', 'h'])",
+            "w": { ".validate": "newData.isNumber()" },
+            "h": { ".validate": "newData.isNumber()" },
+            "key": {
+              "id": { ".validate": "newData.isNumber()" },
+              "html": { ".validate": "newData.isString() && newData.val().length <= 2000000" },
+              "$other": { ".validate": false }
+            },
+            "patch": {
+              "id": { ".validate": "newData.isNumber()" },
+              "a": { ".validate": "newData.isNumber()" },
+              "z": { ".validate": "newData.isNumber()" },
+              "mid": { ".validate": "newData.isString() && newData.val().length <= 2000000" },
+              "$other": { ".validate": false }
+            },
+            "$other": { ".validate": false }
+          }
+        },
         "$slot": {
           "$teamId": {
             "states": {
