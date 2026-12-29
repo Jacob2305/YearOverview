@@ -7,7 +7,7 @@
 //   filled dough   flat disc with the filling on top + a badge
 //   plate          an empty white plate with a blue rim
 //   dirty plate    the same plate, grey-brown with smears and crumbs
-//   dish           three glossy balls on a plate; burnt = grey sludge with bubbles;
+//   dish           three glossy balls on a plate;
 //                  plain (no filling) = balls with a crossed-out badge
 // The badge over filled food shows a bean shape and/or black seeds.
 import type { Item } from '../logic/types';
@@ -208,31 +208,11 @@ export function drawBalls(ctx: Ctx, x: number, y: number, s: number, alpha = 1) 
   ctx.restore();
 }
 
-export function drawSludge(ctx: Ctx, x: number, y: number, s: number) {
-  ctx.beginPath();
-  const r = s * 0.28;
-  ctx.moveTo(x - r, y);
-  for (let i = 0; i <= 8; i++) {
-    const a = Math.PI + (i / 8) * Math.PI * 2;
-    const rr = r * (i % 2 ? 0.8 : 1.05);
-    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8);
-  }
-  ctx.closePath();
-  ctx.fillStyle = '#7d8370';
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#3e4236';
-  ctx.stroke();
-  circle(ctx, x - r * 0.3, y - r * 0.1, r * 0.18, '#a3aa93', '#3e4236', 1);
-  circle(ctx, x + r * 0.35, y + r * 0.15, r * 0.12, '#a3aa93', '#3e4236', 1);
-}
+export type Fillings = { bean?: boolean; sesame?: boolean };
 
-export type Fillings = { bean?: boolean; sesame?: boolean; spoiled?: boolean };
-
-/** A plate of cooked tang yuan (spoiled = burnt sludge, no filling = crossed-out badge). */
+/** A plate of cooked tang yuan (no filling = crossed-out badge). */
 export function drawDish(ctx: Ctx, x: number, y: number, s: number, d: Fillings, badge = true) {
   drawPlate(ctx, x, y, s);
-  if (d.spoiled) { drawSludge(ctx, x, y, s); return; }
   circle(ctx, x, y, s * 0.3, '#fbe3d4'); // sweet soup
   drawBalls(ctx, x, y, s);
   if (badge) drawBadge(ctx, x, y - s * 0.46, s, d, true);
@@ -290,7 +270,7 @@ export function drawCheck(ctx: Ctx, x: number, y: number, r: number) {
   ctx.stroke();
 }
 
-/** A warning triangle with "!" (about to spoil / order running out). */
+/** A warning triangle with "!" (about to burn / order running out). */
 export function drawWarning(ctx: Ctx, x: number, y: number, r: number, on: boolean) {
   ctx.beginPath();
   ctx.moveTo(x, y - r);

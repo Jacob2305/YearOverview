@@ -4,11 +4,12 @@
 // of time = 0 points. Answer -> see your tier and points -> tap Next. After the
 // last question, a player under the pass mark goes back to the questions
 // where a better answer is still possible. Players who are finished wait
-// (and can help by talking) until the whole team is done.
+// until the whole team is done, and can watch any teammate who is still
+// playing: their question, clock and typing, live (Watch.tsx).
 //
 // Each player saves their own progress under `p-<id>` in the team's shared
-// values, so a reload keeps it. Answer lists are never shown, and nobody sees
-// what a teammate typed: only points and who has passed.
+// values, so a reload keeps it. Answer lists are never shown, and only
+// players who are finished see what a teammate types.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { RoundNet, RoundProps } from '../types';
 import type { KrillionContent } from './content';
@@ -21,6 +22,7 @@ import {
   questionLeftMs, recordKey, rulesFor, startKey, teamPoints, teamRows, teamScore, type Attempt, type PlayerRecord,
   type QuestionStart,
 } from './logic/round';
+import { Watch, type LiveView } from './Watch';
 import { Climb, css, Leaves, TeamList, TeamStrip, TierBadge } from './parts';
 
 type Suggestion = { promptIndex: number; answerIndex: number; draft: string };
@@ -127,6 +129,22 @@ export function Game({ content: c, timeLeftMs, paused, onProgress, onFinish, net
 
   // Focus the box when a new question opens (opens the keyboard where allowed).
   useEffect(() => { if (index != null) inputRef.current?.focus({ preventScroll: true }); }, [index, shown]);
+
+  // ---- what I am doing right now, for teammates who are finished and watching ----
+  const watched = rows.some((r) => r.id !== me.id && r.connected && r.status !== 'playing');
+  const lastSent = useRef({ at: 0, key: '' });
+  useEffect(() => {
+    if (!watched || !loaded) return;
+    const live: LiveView = {
+      q: qKey ?? '', draft, message,
+      ...(shown ? { shown: { i: shown.index, typed: shown.typed, tier: shown.attempt.k, p: shown.attempt.p, timedOut: shown.timedOut } } : {}),
+    };
+    const key = JSON.stringify(live);
+    const now = Date.now();
+    if (key === lastSent.current.key || now - lastSent.current.at < 200) return; // the 250 ms tick tries again
+    lastSent.current = { at: now, key };
+    net.sendState(live);
+  });
 
   // ---- progress (reporter only, ≤ 1/s) and the end (every phone, once) ----
   const isReporter = givenNet ? net.isReporter : true;
@@ -244,6 +262,7 @@ export function Game({ content: c, timeLeftMs, paused, onProgress, onFinish, net
           <div style={{ fontSize: 20 }}>{c.text.yourPoints}: <strong>{myPoints}</strong> / {c.passPoints}</div>
           {help && <div style={{ marginTop: 4 }}>{help}</div>}
         </div>
+        {!timeUp && !allDone && <Watch c={c} net={net} rows={rows} prompts={prompts} rules={rules} shared={shared} />}
         <TeamList c={c} rows={rows} meId={me.id} />
         <div style={{ fontWeight: 900, textAlign: 'center' }}>🦃 {c.text.team} {total} {c.text.pts}</div>
       </div>

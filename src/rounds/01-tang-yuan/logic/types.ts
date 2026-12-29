@@ -16,7 +16,7 @@ export type TileKey = string;
 //   sesame  sesame, ready to use
 //   plate   an empty clean plate (from the plate stack)
 //   dish    a plate with cooked tang yuan from a cooker
-//           (no filling = plain dumpling, spoiled = burnt)
+//           (no filling = plain dumpling)
 //   dirty   a dirty plate (comes back after serving): wash it at the sink
 export type ItemKind = 'dough' | 'beans' | 'sesame' | 'plate' | 'dish' | 'dirty';
 
@@ -26,7 +26,6 @@ export interface Item {
   done?: boolean; // dough: kneaded. beans: mashed
   bean?: boolean; // fillings (dough or dish)
   sesame?: boolean;
-  spoiled?: boolean; // dish: burnt
   // Kneading / mashing. Progress is kept when the worker leaves.
   work?: number; // ms of work done before the current session
   by?: string; // who is working on it right now
@@ -46,11 +45,12 @@ export interface Order {
   until: number; // when it runs out
 }
 
-export type LogKind = 'served' | 'expired';
+export type LogKind = 'served' | 'expired' | 'burnt';
 export interface LogEntry {
   n: number; // running number, so phones can spot new entries
   kind: LogKind;
-  recipe: RecipeId;
+  recipe?: RecipeId; // not for burnt food
+  tile?: TileKey; // burnt: which cooker
   pts: number; // points won (served) or lost (expired)
   tip: number;
   at: number;
@@ -120,13 +120,13 @@ export type DevItem = 'rawDough' | 'kneadedDough' | 'rawBeans' | 'beans' | 'sesa
 export type HintCode =
   | 'handsFull' | 'tileFull' | 'nothingHere' | 'kneadFirst' | 'mashFirst' | 'duplicate' | 'cantCombine'
   | 'notFood' | 'potBusy' | 'potEmpty' | 'notReady' | 'needPlate' | 'cookFirst'
-  | 'spoiledServe' | 'plainServe' | 'notOrdered' | 'serveHere'
+  | 'plainServe' | 'notOrdered' | 'serveHere'
   | 'nothingToWork' | 'cantPutHere' | 'notYet' | 'timeUp' | 'tooSlow'
   | 'noPlates' | 'washFirst' | 'noDirty' | 'keepPlate' | 'sinkOnly';
 
 export type VerbCode = 'take' | 'put' | 'putBack' | 'add' | 'cook' | 'takeOut' | 'serve' | 'trash' | 'none';
 
-export type NameCode = 'rawDough' | 'kneadedDough' | 'rawBeans' | 'beans' | 'sesame' | 'food' | 'plate' | 'dish' | 'plain' | 'sludge' | 'dirtyPlate';
+export type NameCode = 'rawDough' | 'kneadedDough' | 'rawBeans' | 'beans' | 'sesame' | 'food' | 'plate' | 'dish' | 'plain' | 'dirtyPlate';
 
 export type WorkCode = 'knead' | 'mash' | 'wash' | 'none';
 

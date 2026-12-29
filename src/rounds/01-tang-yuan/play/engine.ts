@@ -57,7 +57,8 @@ export interface EngineOptions {
   plan?: string; // fixed recipe plan (the practice kitchen)
   clock: () => number; // kitchen time (negative before the kitchen opens)
   players: () => number;
-  leftHanded: () => boolean;
+  /** May a finger at (x, y) (px inside the surface) start the joystick? */
+  inMoveZone: (x: number, y: number) => boolean;
   onButtons: (b: ButtonsUi) => void;
   onHud: (h: HudUi) => void;
   onHint: (text: string) => void;
@@ -116,10 +117,7 @@ export function startEngine(o: EngineOptions): Engine {
   const joystick = attachJoystick(o.surface, {
     radius: c.joystickRadius,
     deadZone: 0.15,
-    canStart: (x, y, w, h) => {
-      if (y < h * 0.35) return false; // the tickets are up there
-      return o.leftHanded() ? x > w * 0.45 : x < w * 0.55;
-    },
+    canStart: o.inMoveZone,
   });
 
   // ---- messages to React ------------------------------------------------------
@@ -156,6 +154,12 @@ export function startEngine(o: EngineOptions): Engine {
         const lines = f >= 0.7 ? c.auntie.fast : f >= 0.3 ? c.auntie.ok : c.auntie.slow;
         mood = f >= 0.3 ? 'happy' : 'cross';
         o.onAuntie(pick(lines, e.n), mood);
+      } else if (e.kind === 'burnt') {
+        // Too long in the cooker: the food is gone, the cooker is free again.
+        const [px, py] = unkey(e.tile ?? key(wx, wy));
+        popups.push({ text: c.text.burnt, color: '#5a4a40', x: px + 0.5, y: py + 0.2, born: now });
+        mood = 'cross';
+        o.onAuntie(pick(c.auntie.burnt, e.n), mood);
       } else {
         if (e.pts) popups.push({ text: `−${e.pts}`, color: '#d62f3a', x: wx + 0.5, y: wy + 0.2, born: now });
         mood = 'cross';
@@ -174,7 +178,6 @@ export function startEngine(o: EngineOptions): Engine {
     if (o.clock() < 0) return;
     if (!target) { hint('nothingHere'); return; }
     const v = sync.view(o.clock());
-    if (v && target && planGrab(v, me, target, o.clock()).hint === 'spoiledServe') o.onAuntie(c.auntie.spoiled[0], 'cross');
     const h = v && target ? planGrab(v, me, target, o.clock()).hint : undefined;
     if (h === 'notOrdered' || h === 'plainServe') o.onAuntie(pick(c.auntie.wrong, Date.now()), 'cross');
     act({ type: 'grab', tile: target });
@@ -320,7 +323,7 @@ export function startEngine(o: EngineOptions): Engine {
     for (const k of m.all('P')) {
       const [x, y] = unkey(k);
       const pot = v.pots[k];
-      let look = null as null | 'cooking' | 'ready' | 'warn' | 'spoiled';
+      let look = null as null | 'cooking' | 'ready' | 'warn';
       let p = 0;
       if (pot) {
         const st = potStage(v.cfg, pot, now);
@@ -387,7 +390,8 @@ export function startEngine(o: EngineOptions): Engine {
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#ffffff';
       const y = (p.y - age * 0.9) * T;
-      const x = Math.min(p.x * T, map.w * T - 26);
+      const half = ctx.measureText(p.text).width / 2 + 3;
+      const x = Math.max(half, Math.min(p.x * T, map.w * T - half));
       ctx.strokeText(p.text, x, y);
       ctx.fillStyle = p.color;
       ctx.fillText(p.text, x, y);

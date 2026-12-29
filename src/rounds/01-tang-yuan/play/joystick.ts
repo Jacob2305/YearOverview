@@ -1,6 +1,6 @@
-// Floating joystick: it appears where the thumb lands inside the start zone
-// (lower left, or lower right for left-handed players) and follows that one
-// finger until it lifts. Output: x (right +) and y (DOWN the screen +), -1..1.
+// Joystick, like the Hike's: it only starts inside the marked move zone (bottom
+// left, or bottom right after "Swap sides"). The base stays where the thumb
+// first landed until that same finger lifts; the knob stops at the ring's edge. Output: x (right +) and y (DOWN the screen +), -1..1.
 
 export interface Stick {
   x: number;
@@ -17,7 +17,7 @@ export interface JoystickOptions {
   radius: number;
   deadZone: number; // 0..1
   /** May a finger at (x, y) (px inside the element) start the stick? */
-  canStart: (x: number, y: number, w: number, h: number) => boolean;
+  canStart: (x: number, y: number) => boolean;
 }
 
 export function attachJoystick(el: HTMLElement, opts: JoystickOptions): { stick: Stick; destroy: () => void } {
@@ -26,7 +26,7 @@ export function attachJoystick(el: HTMLElement, opts: JoystickOptions): { stick:
 
   const local = (e: PointerEvent) => {
     const r = el.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const release = () => {
     pointerId = null;
@@ -38,7 +38,7 @@ export function attachJoystick(el: HTMLElement, opts: JoystickOptions): { stick:
     if (pointerId !== null) return;
     if ((e.target as Element | null)?.closest?.('button, a, input, select, label')) return;
     const p = local(e);
-    if (!opts.canStart(p.x, p.y, p.w, p.h)) return;
+    if (!opts.canStart(p.x, p.y)) return;
     pointerId = e.pointerId;
     try { el.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
     stick.active = true;
@@ -50,20 +50,12 @@ export function attachJoystick(el: HTMLElement, opts: JoystickOptions): { stick:
   const move = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
     const p = local(e);
-    let dx = p.x - stick.baseX;
-    let dy = p.y - stick.baseY;
+    const dx = p.x - stick.baseX, dy = p.y - stick.baseY;
     const d = Math.hypot(dx, dy);
-    if (d > opts.radius) {
-      // Drag the base along, so turning around is quick.
-      const pull = d - opts.radius;
-      stick.baseX += (dx / d) * pull;
-      stick.baseY += (dy / d) * pull;
-      dx = p.x - stick.baseX;
-      dy = p.y - stick.baseY;
-    }
-    stick.knobX = p.x;
-    stick.knobY = p.y;
-    const m = Math.min(1, Math.hypot(dx, dy) / opts.radius);
+    const k = d > opts.radius ? opts.radius / d : 1;
+    stick.knobX = stick.baseX + dx * k;
+    stick.knobY = stick.baseY + dy * k;
+    const m = Math.min(1, d / opts.radius);
     if (m < opts.deadZone) { stick.x = 0; stick.y = 0; return; }
     const a = Math.atan2(dy, dx);
     const s = (m - opts.deadZone) / (1 - opts.deadZone);

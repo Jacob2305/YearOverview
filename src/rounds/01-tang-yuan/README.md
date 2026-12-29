@@ -29,10 +29,12 @@ is visual (flashing tickets, flashing/shaking cookers, shaking cook, hint toast)
 - **Raw beans go onto nothing**: not onto dough, not into a cooker ("Mash the
   beans on a cutting board first"). They can sit on a counter or board, or be trashed.
 - **A cooker only gives to a plate**: empty hands (or anything else) get
-  "Hold an empty plate to take it out". That goes for burnt ones too.
+  "Hold an empty plate to take it out". 
 - **Plain dough** (kneaded, no filling) can be cooked, but the plain dumpling
   matches no order: "No filling! Nobody ordered that." Trash it.
-- **Burnt** (left too long in the cooker): take it out with a plate, trash it.
+- **Burnt** (left too long in the cooker, `readyMs` after the ✓): the food is thrown
+  away by itself ("💨 Burnt!"), nothing else is lost and the cooker can be used
+  again at once (owner 2026-12-28).
 - **Trash** throws the food away but you **keep the plate** (ready for the next
   cooker, or put it back on the stack). Plates themselves can't be trashed
   ("Don't throw plates away!").
@@ -43,12 +45,12 @@ is visual (flashing tickets, flashing/shaking cookers, shaking cook, hint toast)
 
 **Round timing** (`playMs` 255 s in `game.config.ts` = `tutorialMs` + `kitchenMs`):
 - Up to 75 s **tutorial** on each phone: ONE how-to screen, a picture strip
-  (1 knead the dough → 2 add sesame or mashed beans → 3 cook it → 4 grab a plate
-  and serve! → 5 wash the dirty plates → 6 keep serving orders!) with a few words
+  (1 knead the dough → 2 mash the red beans → 3 add sesame, beans or both → 4 cook it
+  → 5 grab a plate and serve! → 6 wash the dirty plates → 7 keep serving orders!) with a few words
   each and 3 control chips (Move / Grab / Knead-Mash-Wash), then "Try it!" opens a
   **practice kitchen** (small map with every station, only on this phone, no
   score) where a red arrow and a step bar (1 Knead → 2 Fill → 3 Cook → 4 Serve →
-  5 Wash) guide the player through one sesame tang yuan, including grabbing a
+  5 Wash) guide the player through one tang yuan with sesame AND mashed red bean, including grabbing a
   plate, taking it out of the cooker with the plate, then washing the plate that
   comes back (1.5 s in practice). "Skip practice" is on the how-to and at the top
   of the practice. Then "Waiting for your team…".
@@ -72,8 +74,9 @@ every word on screen (how-to captions, practice steps) and Auntie's lines.
 - All teams get the same planned recipe sequence from the round seed.
 
 ## Controls
-- Joystick: put your thumb anywhere in the lower-left area (lower-right when
-  sides are swapped). Keyboard in the Lab: arrows/WASD, Space = Grab, E = Knead/Mash.
+- Joystick: always visible in the "Move here" box at the bottom left (bottom right
+  after ⇄ Swap sides). Only touches inside that box move the cook; the base stays
+  where the thumb first landed until it lifts, like the Hike (owner 2026-12-28). Keyboard in the Lab: arrows/WASD, Space = Grab, E = Knead/Mash.
 - **Grab** (✋): take, put down, add a filling, cook, take out, serve, trash.
   The button shows what it will do ("Take dough", "Add sesame", "Serve").
 - **Knead** (🔨) / **Mash** (🥄) / **Wash** (🧽), the same button: tap once; it keeps
@@ -136,7 +139,7 @@ bots.ts, Lab.tsx  dev-only test page with bots
   dirty), washing (take from R, sink, wash, back on the stack, pause/resume, no
   plates left, last dirty plate race, returns in order), plain dough,
   every refused action (storage with full hands, raw beans onto dough / into a
-  cooker, taking out without a plate, serving plain/burnt...), races for an
+  cooker, taking out without a plate, serving plain...), races for an
   item / a cooker's food / one cooker, pause+resume of kneading and mashing, cook/ready/burnt timing and a long idle gap, expiry
   charged once, order time limits by difficulty, pacing, star targets sanity,
   disconnects, same seed = same orders, fuzz (plates never made or lost), the
@@ -168,9 +171,8 @@ Before washing, 5-minute kitchen (2026-12-25, headless Chromium):
 
 ## Open questions for the owner
 - Star targets (content `starTargets`) and order pacing need real playtesting.
-- The practice recipe is sesame (no mashing, keeps it short); mashing is only
-  shown on the how-to screen (a mashed-bean picture) and learned in the real kitchen. Set
-  `practice.recipe: 'bean'` to practise mashing instead (longer).
+- The practice recipe is both fillings (owner 2026-12-28). Set `practice.recipe` to
+  'sesame' for a shorter one.
 - Name tags on cooks are 13 px (16 px does not fit at this tile size); everything
   else on screen is ≥16 px.
 - If the host adds +30 s, the kitchen still closes at its planned time (the

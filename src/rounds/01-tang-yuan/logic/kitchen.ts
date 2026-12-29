@@ -17,6 +17,7 @@
 // Rules: storage (crates and the plate stack) needs EMPTY hands. Unmashed
 // beans go onto nothing. Plain dough can be cooked but nobody orders it.
 // There are only a few plates (content.plates): no clean plate, no serving.
+// Food left too long in a cooker burns: it is trashed by itself, the cooker is free again.
 import type { TangYuanContent } from '../content';
 import { compactMap, key, readMap, unkey, type KitchenMap, type TileType } from './map';
 import { makePlan, matchOrder, orderGap, orderLife, planRecipe, recipeOf, tipFor } from './orders';
@@ -94,7 +95,7 @@ export function nameOf(it: Item): NameCode {
     case 'beans': return it.done ? 'beans' : 'rawBeans';
     case 'sesame': return 'sesame';
     case 'plate': return 'plate';
-    case 'dish': return it.spoiled ? 'sludge' : it.bean || it.sesame ? 'dish' : 'plain';
+    case 'dish': return it.bean || it.sesame ? 'dish' : 'plain';
     case 'dirty': return 'dirtyPlate';
   }
 }
@@ -124,13 +125,12 @@ export function workProgress(cfg: Cfg, type: TileType | null, it: Item | undefin
   return Math.min(1, ((it.work ?? 0) + live) / need);
 }
 
-export type PotStage = 'cooking' | 'ready' | 'spoiled';
-/** Where a cooker is: cooking (p = 0..1 cooked), ready (p = 0..1 of the ready time used), spoiled. */
+export type PotStage = 'cooking' | 'ready';
+/** Where a cooker is: cooking (p = 0..1 cooked) or ready (p = 0..1 of the ready time used; then it burns, see burnPot). */
 export function potStage(cfg: Cfg, pot: Pot, now: number): { stage: PotStage; p: number; leftMs: number } {
   const t = now - pot.at;
   if (t < cfg.cookMs) return { stage: 'cooking', p: Math.max(0, t / cfg.cookMs), leftMs: cfg.cookMs - t };
-  if (t < cfg.cookMs + cfg.readyMs) return { stage: 'ready', p: (t - cfg.cookMs) / cfg.readyMs, leftMs: cfg.cookMs + cfg.readyMs - t };
-  return { stage: 'spoiled', p: 1, leftMs: 0 };
+  return { stage: 'ready', p: Math.min(1, (t - cfg.cookMs) / cfg.readyMs), leftMs: Math.max(0, cfg.cookMs + cfg.readyMs - t) };
 }
 
 /** Every item in the kitchen, wherever it is (for tests and the Lab). */
@@ -174,6 +174,10 @@ function nextEvent(s: Kitchen, until: number): Ev | null {
   if (s.returns.length) {
     const at = Math.min(...s.returns);
     offer({ at, rank: 2, run: (x) => { x.returns.splice(x.returns.indexOf(at), 1); x.dirty++; } });
+  }
+  // 1c. Food left too long in a cooker burns: it is thrown away, the cooker is free again.
+  for (const k of Object.keys(s.pots).sort()) {
+    offer({ at: s.pots[k].at + s.cfg.cookMs + s.cfg.readyMs, rank: 2, run: (x) => burnPot(x, k) });
   }
   // 2. Orders running out.
   s.orders.forEach((o) => offer({ at: o.until, rank: 3, run: (x) => expireOrder(x, o.id) }));
@@ -250,6 +254,13 @@ function expireOrder(s: Kitchen, id: number) {
   s.points -= lost;
   pushLog(s, { kind: 'expired', recipe: o.recipe, pts: lost, tip: 0, at: o.until });
   refillIfEmpty(s, o.until);
+}
+
+/** Cooked for too long: the food goes in the trash by itself. The cooker stays and can be used again. */
+function burnPot(s: Kitchen, k: TileKey) {
+  const at = s.pots[k].at + s.cfg.cookMs + s.cfg.readyMs;
+  delete s.pots[k];
+  pushLog(s, { kind: 'burnt', tile: k, pts: 0, tip: 0, at });
 }
 
 /** Bank the current work session into `work` (progress is kept). */
@@ -380,14 +391,13 @@ export function planGrab(s: Kitchen, by: string, tile: TileKey, now: number): Gr
         if (H && H.k !== 'plate') return fail(H.k === 'dough' && H.done ? 'potBusy' : 'needPlate');
         if (st.stage === 'cooking') return fail('notReady');
         if (!H) return fail('needPlate');
-        const spoiled = st.stage === 'spoiled';
         const plain = !pot.bean && !pot.sesame;
         return {
-          verb: 'takeOut', what: spoiled ? 'sludge' : plain ? 'plain' : 'dish',
+          verb: 'takeOut', what: plain ? 'plain' : 'dish',
           run: (x) => {
             const p = x.pots[tile];
             const plate = x.held[by];
-            x.held[by] = { id: plate.id, k: 'dish', ...(p.bean ? { bean: true } : {}), ...(p.sesame ? { sesame: true } : {}), ...(spoiled ? { spoiled: true } : {}) };
+            x.held[by] = { id: plate.id, k: 'dish', ...(p.bean ? { bean: true } : {}), ...(p.sesame ? { sesame: true } : {}) };
             delete x.pots[tile];
           },
         };
@@ -409,7 +419,6 @@ export function planGrab(s: Kitchen, by: string, tile: TileKey, now: number): Gr
     case 'O': {
       if (!H) return fail('serveHere');
       if (H.k !== 'dish') return fail(H.k === 'dough' && H.done ? 'cookFirst' : 'serveHere');
-      if (H.spoiled) return fail('spoiledServe');
       if (!H.bean && !H.sesame) return fail('plainServe');
       const order = matchOrder(s.orders, H);
       if (!order) return fail('notOrdered');

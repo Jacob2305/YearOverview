@@ -3,7 +3,7 @@
 // angled: stations have a top face and a darker front face.
 import type { KitchenMap, TileType } from '../logic/map';
 import type { Pot } from '../logic/types';
-import { drawBadge, drawBalls, drawCheck, drawDirtyPlate, drawPlate, drawRawBeans, drawRawDough, drawRing, drawSesame, drawSludge, drawWarning, type Ctx } from './items';
+import { drawBadge, drawBalls, drawCheck, drawDirtyPlate, drawPlate, drawRawBeans, drawRawDough, drawRing, drawSesame, drawWarning, type Ctx } from './items';
 
 export const TOP = 0.8; // share of a tile that is the top face
 const INK = '#3b2a20';
@@ -213,7 +213,7 @@ export function drawStatic(ctx: Ctx, m: KitchenMap, T: number) {
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) drawTile(ctx, m.at(x, y)!, x * T, y * T, T, 0);
 }
 
-export type PotLook = 'cooking' | 'ready' | 'warn' | 'spoiled';
+export type PotLook = 'cooking' | 'ready' | 'warn';
 
 export function drawPot(ctx: Ctx, cx: number, cy: number, T: number, pot: Pot | undefined, look: PotLook | null, p: number, now: number) {
   let shake = 0;
@@ -233,7 +233,7 @@ export function drawPot(ctx: Ctx, cx: number, cy: number, T: number, pot: Pot | 
   ctx.stroke();
   ctx.beginPath();
   ctx.arc(x, cy, r * 0.82, 0, Math.PI * 2);
-  ctx.fillStyle = look === 'spoiled' ? '#6c705f' : '#bfe3f5';
+  ctx.fillStyle = '#bfe3f5';
   ctx.fill();
   if (!pot || !look) {
     // Gentle bubbles in plain water.
@@ -249,16 +249,6 @@ export function drawPot(ctx: Ctx, cx: number, cy: number, T: number, pot: Pot | 
   if (look === 'cooking') {
     drawBalls(ctx, x, cy + T * 0.04, s * 0.9, 0.45); // sunk, pale
     drawRing(ctx, x, cy, r + 3, p, '#ff8a2a');
-  } else if (look === 'spoiled') {
-    drawSludge(ctx, x, cy, s);
-    // Smoke puffs rising.
-    for (let i = 0; i < 3; i++) {
-      const f = ((now / 1400) + i / 3) % 1;
-      ctx.fillStyle = `rgba(110,110,110,${0.55 * (1 - f)})`;
-      ctx.beginPath();
-      ctx.arc(x + Math.sin(f * 6 + i) * T * 0.12, cy - T * 0.2 - f * T * 0.5, T * (0.08 + f * 0.1), 0, Math.PI * 2);
-      ctx.fill();
-    }
   } else {
     drawBalls(ctx, x, cy - T * 0.02 + Math.sin(now / 250) * 1.2, s * 0.95); // floating
     if (look === 'warn') {
@@ -274,7 +264,7 @@ export function drawPot(ctx: Ctx, cx: number, cy: number, T: number, pot: Pot | 
       drawCheck(ctx, x + r * 0.85, cy - r * 0.85, T * 0.14);
     }
   }
-  if (look !== 'spoiled') drawBadge(ctx, x - r * 0.75, cy - r * 0.9, s * 0.85, pot, true);
+  drawBadge(ctx, x - r * 0.75, cy - r * 0.9, s * 0.85, pot, true);
 }
 
 export type AuntieMood = 'calm' | 'happy' | 'cross';

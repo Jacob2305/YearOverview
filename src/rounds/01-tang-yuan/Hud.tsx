@@ -137,5 +137,7 @@ export const roundCss = `
 .ty-urgent-text { animation: ty-blink 0.8s infinite; }
 @keyframes ty-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .ty-pop { animation: ty-pop 0.18s ease-out; }
+.ty-stick { animation: ty-stick 2.4s ease-in-out infinite; }
+@keyframes ty-stick { 0%, 60%, 100% { transform: none; } 15% { transform: translateX(14px); } 30% { transform: translateY(-14px); } 45% { transform: translateX(-14px); } }
 .ty-btn { border-radius: 50% !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.05; touch-action: none; }
 `;

@@ -11,7 +11,8 @@
 //      plates go back on the plate stack by themselves.
 // Rules: taking anything out of storage (crates, plate stack) needs EMPTY
 // hands. Raw beans go onto nothing. Plain dough (no filling) can be cooked,
-// but nobody orders it: trash it. There are only a few plates, so keep
+// but nobody orders it: trash it. Food left too long in a cooker burns and is
+// thrown away by itself (the cooker can be used again). There are only a few plates, so keep
 // washing (plates can't be thrown away).
 
 export const content = {
@@ -110,16 +111,16 @@ export const content = {
     ],
     spawns: [[2, 2]] as [number, number][],
     overflowSpot: [2, 1] as [number, number],
-    recipe: 'sesame' as 'bean' | 'sesame' | 'double', // the one practice order (sesame = no mashing, short)
+    recipe: 'double' as 'bean' | 'sesame' | 'double', // the one practice order (double = sesame AND mashed red bean)
     cookMs: 4000, // quicker than the real thing
-    readyMs: 60_000, // practice food never spoils
+    readyMs: 3_600_000, // practice food never burns
     dirtyReturnMs: 1500, // the served plate comes back dirty quickly
     orderLifeMs: 99_000, // the practice order waits patiently (a new one comes if it runs out)
   },
 
   // ---- Controls -----------------------------------------------------------
   moveSpeed: 3.2, // tiles per second
-  leftHandedDefault: false, // true = joystick on the right, buttons on the left
+  leftHandedDefault: false, // true = joystick box on the right, buttons on the left
   joystickRadius: 46, // px
   playerColors: ['#e8505b', '#2f80ed', '#f2a900', '#27ae60', '#9b51e0', '#ff7f2a'],
   playerIcons: ['●', '▲', '■', '★', '◆', '♥'], // so colour is never the only clue
@@ -128,7 +129,7 @@ export const content = {
   text: {
     names: {
       rawDough: 'dough', kneadedDough: 'kneaded dough', rawBeans: 'raw beans', beans: 'red bean', sesame: 'sesame',
-      food: 'tang yuan', plate: 'plate', dish: 'tang yuan', plain: 'plain one', sludge: 'burnt one', dirtyPlate: 'dirty plate',
+      food: 'tang yuan', plate: 'plate', dish: 'tang yuan', plain: 'plain one', dirtyPlate: 'dirty plate',
     },
     recipes: { bean: 'Red bean', sesame: 'Sesame', double: 'Both' },
     verbs: {
@@ -142,7 +143,7 @@ export const content = {
       tileFull: 'Something is already there',
       nothingHere: 'Nothing to grab',
       kneadFirst: 'Knead the dough first',
-      mashFirst: 'Mash the beans on a cutting board first',
+      mashFirst: 'Mash the beans on the mashing table first',
       duplicate: 'It already has that',
       cantCombine: "Those don't go together",
       notFood: 'Only kneaded dough can cook',
@@ -151,7 +152,6 @@ export const content = {
       notReady: 'Still cooking…',
       needPlate: 'Hold an empty plate to take it out',
       cookFirst: 'Cook it first',
-      spoiledServe: 'Burnt! Trash it',
       plainServe: 'No filling! Nobody ordered that.',
       notOrdered: 'Nobody ordered that',
       serveHere: 'Bring a plate of tang yuan here',
@@ -169,6 +169,8 @@ export const content = {
     starsApprove: 'Auntie approves',
     starsDisappointed: 'Auntie is disappointed',
     timeUp: "Time's up!",
+    burnt: '💨 Burnt!', // floats up from the cooker
+    moveZone: 'Move here', // label on the joystick's box
     swapSides: 'Swap sides',
     served: 'served',
     missed: 'missed',
@@ -182,30 +184,32 @@ export const content = {
     // One short line under each picture row, in this order (the pictures are in Tutorial.tsx).
     steps: [
       'Knead the dough',
-      'Add sesame or mashed beans',
+      'Mash the red beans',
+      'Add sesame, beans or both',
       'Cook it',
       'Grab a plate and serve!',
       'Wash the dirty plates',
       'Keep serving orders!',
     ],
-    controls: { move: 'Move', grab: 'Grab', work: 'Knead/Mash/Wash' },
+    controls: { move: 'Joystick, bottom left', grab: 'Grab', work: 'Knead/Mash/Wash' },
     practice: 'Try it! ›',
     skip: 'Skip practice',
     opensIn: 'Kitchen opens in',
     noLimit: 'No rush: the kitchen opens when your whole team is ready.', // untimed round: instead of the clock
     opensWhenReady: 'The kitchen opens when everyone is ready.',
-    practiceTitle: 'Practice: one {recipe} tang yuan',
+    practiceTitle: 'Practice: {recipe} tang yuan',
+    practiceNames: { sesame: 'sesame', bean: 'red bean', double: 'sesame + red bean' },
     practiceSteps: {
-      dough: 'Walk to the dough crate and tap ✋ to take dough',
+      dough: 'Use the joystick to walk to the dough crate, then tap ✋',
       pickUp: 'Pick it up again',
       toBoard: 'Put the dough on the kneading board',
       knead: 'Tap 🔨 Knead and stay until it is done',
       putDown: 'Hands full! Put the dough down on a counter first',
       sesame: 'Leave the dough there. Hands empty: take sesame from its crate',
       addSesame: 'Tap the kneaded dough to put the sesame on it',
-      beans: 'Leave the dough there. Hands empty: take raw red beans',
+      beans: 'Now red bean too! Leave the dough there and take raw red beans',
       pickUpBeans: 'Pick up the beans',
-      toCutting: 'Put the beans on the cutting board',
+      toCutting: 'Put the beans on the mashing table',
       mash: 'Tap 🥄 Mash and stay until it is done',
       takeMashed: 'Take the mashed red bean',
       addBean: 'Tap the kneaded dough to put the red bean on it',
@@ -237,7 +241,7 @@ export const content = {
     slow: ['Too slow!', 'Finally!', 'I almost left!'],
     missed: ['Aiya, my order!', 'Never mind then.', 'I am going home!'],
     wrong: ['I did not order that!', 'Not mine!'],
-    spoiled: ['Eww! Throw it away!'],
+    burnt: ['Aiya, burnt! I threw it away.', 'Too long! That one is trash.'],
   },
 };
 

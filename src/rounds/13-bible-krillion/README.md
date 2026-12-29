@@ -37,7 +37,8 @@ Nobody sees what a teammate typed, only teammates' points and who has passed (th
    points and status (✅ passed, ⏳ still going, 🏁 done without passing, 📴 offline). No answers.
    With nothing left to try under 200: "No more tries" and the same waiting screen.
 5. **The round ends when every connected teammate has passed or has nothing left to try**, or at the time cap.
-   Offline players never hold the team up.
+   Offline players never hold the team up. A finished player can watch any teammate who is
+   still playing (`Watch.tsx`): their question, clock, typing and last answer, live (owner 2026-12-28).
 
 `playMs` in `config/game.config.ts` is only a **safety cap: 420 s** (7 min: 7 questions × 30 s plus retries).
 The round clock shows on the phone only in the last minute. Most teams should finish in 4-6 min.

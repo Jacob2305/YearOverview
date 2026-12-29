@@ -63,7 +63,7 @@ export const content = {
       { name: 'Elijah', college: 'Rutgers' },
       { name: 'Cissy', college: 'Cooper Union' },
       { name: 'Jin', college: 'Stony Brook' },
-      // TODO(owner): Aidan's college. Add { name: 'Aidan', college: '...' } here when known.
+      { name: 'Aidan', college: 'Buffalo University' },
     ],
     cols: 15, // maze size in cells (made from the round seed: same maze for every team)
     rows: 19,

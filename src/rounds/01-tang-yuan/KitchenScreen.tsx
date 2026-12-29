@@ -15,6 +15,8 @@ import type { AuntieMood } from './render/kitchen';
 
 const HAND_KEY = 'tangyuan-left-handed';
 // The tickets, star bar and buttons stay phone-width (centred) on a big screen.
+const ring = { borderRadius: '50%', border: '4px solid #3b2a20', background: 'rgba(255,255,255,0.75)', boxSizing: 'border-box' } as const;
+const knob = { width: 48, height: 48, borderRadius: '50%', border: '3px solid #fff', background: '#e8505b', boxShadow: '0 3px 0 #3b2a20', boxSizing: 'border-box' } as const;
 const narrow = { width: '100%', maxWidth: 600, margin: '0 auto' };
 
 export interface KitchenScreenProps {
@@ -43,13 +45,14 @@ export function KitchenScreen(p: KitchenScreenProps) {
   const [leftHanded, setLeftHanded] = useState(() => {
     try { const v = localStorage.getItem(HAND_KEY); return v == null ? c.leftHandedDefault : v === '1'; } catch { return c.leftHandedDefault; }
   });
-  const leftRef = useRef(leftHanded);
-  leftRef.current = leftHanded;
+  const [moved, setMoved] = useState(false); // the joystick wiggles until it is first used
   const [tile, setTile] = useState(40);
 
   const surfaceRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const zoneRef = useRef<HTMLDivElement>(null); // the move zone (the only place the joystick starts)
+  const homeRef = useRef<HTMLDivElement>(null); // the resting joystick, always shown there
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);
@@ -64,14 +67,22 @@ export function KitchenScreen(p: KitchenScreenProps) {
       const b = baseRef.current, k = knobRef.current;
       if (!b || !k) return;
       b.style.display = k.style.display = s.active ? 'block' : 'none';
+      if (homeRef.current) homeRef.current.style.visibility = s.active ? 'hidden' : 'visible';
       if (s.active) {
+        setMoved(true);
         b.style.transform = `translate(${s.baseX}px, ${s.baseY}px)`;
         k.style.transform = `translate(${s.knobX}px, ${s.knobY}px)`;
       }
     };
+    const inMoveZone = (x: number, y: number) => {
+      const z = zoneRef.current?.getBoundingClientRect(), s = surfaceRef.current?.getBoundingClientRect();
+      if (!z || !s) return false;
+      const cx = x + s.left, cy = y + s.top;
+      return cx >= z.left && cx <= z.right && cy >= z.top && cy <= z.bottom;
+    };
     const e = startEngine({
       canvas: canvasRef.current!, surface: surfaceRef.current!, content: c, net: p.net, seed: p.seed, kitchenMs: p.kitchenMs, plan: p.plan,
-      clock: () => props.current.clock(), players: () => props.current.players(), leftHanded: () => leftRef.current,
+      clock: () => props.current.clock(), players: () => props.current.players(), inMoveZone,
       onButtons: setButtons,
       onHud: (h) => { setHud(h); props.current.onHud?.(h); },
       onHint: (text) => setHint({ text, n: ++hintN }),
@@ -134,7 +145,7 @@ export function KitchenScreen(p: KitchenScreenProps) {
   const swapBtn = (
     <button className="secondary" aria-label={c.text.swapSides} title={c.text.swapSides}
       onClick={() => setLeftHanded((v) => { try { localStorage.setItem(HAND_KEY, v ? '0' : '1'); } catch { /* private mode */ } return !v; })}
-      style={{ padding: 0, width: 48, height: 48, fontSize: 18, boxShadow: 'none', alignSelf: 'flex-end' }}>⇄</button>
+      style={{ padding: '0 10px', minHeight: 48, fontSize: 16, boxShadow: 'none' }}>⇄ {c.text.swapSides}</button>
   );
 
   return (
@@ -162,19 +173,28 @@ export function KitchenScreen(p: KitchenScreenProps) {
           )}
         </div>
       </div>
-      <div style={{ ...narrow, display: 'flex', flexDirection: leftHanded ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', padding: '4px 10px 6px', minHeight: 96 }}>
-        <div style={{ flex: 1, display: 'flex', justifyContent: leftHanded ? 'flex-end' : 'flex-start', alignItems: 'center', opacity: 0.35, fontSize: 30, pointerEvents: 'none' }}>
-          <div style={{ width: 70, height: 70, borderRadius: '50%', border: '3px dashed #3b2a20', display: 'grid', placeItems: 'center' }}>🕹️</div>
+      <div style={{ ...narrow, display: 'flex', flexDirection: leftHanded ? 'row-reverse' : 'row', alignItems: 'stretch', gap: 8, padding: '4px 8px 6px' }}>
+        {/* The move zone: the joystick only works in here, and rests here when nobody touches it. */}
+        <div ref={zoneRef} role="img" aria-label={c.text.moveZone} style={{ flex: 1, minWidth: 0, position: 'relative', borderRadius: 18, border: '3px dashed #3b2a20', background: '#ffe9b8', display: 'grid', placeItems: 'center', touchAction: 'none' }}>
+          <strong style={{ position: 'absolute', top: 2, left: 8, fontSize: 16, pointerEvents: 'none' }}>{c.text.moveZone}</strong>
+          <div ref={homeRef} style={{ ...ring, position: 'relative', top: 8, width: c.joystickRadius * 2, height: c.joystickRadius * 2, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
+            {(['▲', '▶', '▼', '◀'] as const).map((a, i) => (
+              <span key={a} aria-hidden style={{ position: 'absolute', fontSize: 14, lineHeight: 1, color: '#3b2a20', ...[{ top: 3 }, { right: 4 }, { bottom: 3 }, { left: 4 }][i] }}>{a}</span>
+            ))}
+            <div className={moved ? undefined : 'ty-stick'} style={knob} />
+          </div>
         </div>
-        {swapBtn}
-        <div style={{ display: 'flex', flexDirection: leftHanded ? 'row-reverse' : 'row', gap: 10, alignItems: 'center', marginLeft: 8, marginRight: 8 }}>
-          {workBtn}
-          {grabBtn}
+        <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, alignItems: leftHanded ? 'flex-start' : 'flex-end' }}>
+          {swapBtn}
+          <div style={{ display: 'flex', flexDirection: leftHanded ? 'row-reverse' : 'row', gap: 10, alignItems: 'center' }}>
+            {workBtn}
+            {grabBtn}
+          </div>
         </div>
       </div>
-      {/* The floating joystick (moved by the engine, not React). */}
-      <div ref={baseRef} style={{ display: 'none', position: 'absolute', left: -c.joystickRadius, top: -c.joystickRadius, width: c.joystickRadius * 2, height: c.joystickRadius * 2, borderRadius: '50%', border: '3px solid rgba(59,42,32,0.5)', background: 'rgba(255,255,255,0.35)', pointerEvents: 'none', zIndex: 20 }} />
-      <div ref={knobRef} style={{ display: 'none', position: 'absolute', left: -22, top: -22, width: 44, height: 44, borderRadius: '50%', background: 'rgba(59,42,32,0.55)', border: '3px solid #fff', pointerEvents: 'none', zIndex: 21 }} />
+      {/* The joystick while a thumb is on it (moved by the engine, not React). */}
+      <div ref={baseRef} style={{ ...ring, display: 'none', position: 'absolute', left: -c.joystickRadius, top: -c.joystickRadius, width: c.joystickRadius * 2, height: c.joystickRadius * 2, pointerEvents: 'none', zIndex: 20 }} />
+      <div ref={knobRef} style={{ ...knob, display: 'none', position: 'absolute', left: -24, top: -24, pointerEvents: 'none', zIndex: 21 }} />
       {p.overlay}
     </div>
   );

@@ -56,6 +56,7 @@ export function HowTo({ content: c, secondsLeft, onPractice, onSkip }: {
   // One picture row per step, in the same order as content.howTo.steps.
   const strips: ReactNode[] = [
     <><Pic draw={pics.rawDough} size={P} title={n.rawDough} />{arrow}<Pic draw={pics.tile('K')} size={P} title="kneading board" /><span style={{ fontSize: 22 }}>{c.text.workIcons.knead}</span></>,
+    <><Pic draw={pics.rawBeans} size={P} title={n.rawBeans} />{arrow}<Pic draw={pics.tile('M')} size={P} title="mashing table" /><span style={{ fontSize: 22 }}>{c.text.workIcons.mash}</span></>,
     <><Pic draw={pics.kneadedDough} size={P} title={n.kneadedDough} />{plus}<Pic draw={pics.sesame} size={P} title={n.sesame} />{slash}<Pic draw={pics.beans} size={P} title={n.beans} /></>,
     <><Pic draw={pics.filled('sesame')} size={P} title={n.food} />{arrow}<Pic draw={pics.potReady} size={P} title="cooker" /></>,
     <><Pic draw={pics.plate} size={P} title={n.plate} />{arrow}<Pic draw={pics.dish('sesame')} size={P} title={n.dish} />{arrow}<Pic draw={pics.tile('O')} size={P} title="serving window" /></>,
@@ -157,7 +158,7 @@ export function Practice({ content: c, secondsLeft, onDone, onSkip }: { content:
           <div>
             {/* Title + Skip up here, so the button never covers the kitchen. */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 6px 0' }}>
-              <div style={{ flex: 1, fontWeight: 900, fontSize: 16, lineHeight: 1.15 }}>{h.practiceTitle.replace('{recipe}', c.text.recipes[recipe].toLowerCase())}</div>
+              <div style={{ flex: 1, fontWeight: 900, fontSize: 16, lineHeight: 1.15 }}>{h.practiceTitle.replace('{recipe}', h.practiceNames[recipe])}</div>
               <button className="secondary" onClick={onSkip} style={{ minHeight: 48, fontSize: 16, padding: '0 10px', boxShadow: 'none', flex: 'none' }}>{h.skip}</button>
             </div>
             {top}

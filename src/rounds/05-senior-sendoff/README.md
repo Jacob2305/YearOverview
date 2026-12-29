@@ -22,5 +22,4 @@ The round ends when the last senior arrives (after the 3 s celebration line) or 
 - `Lab.tsx`: /dev/round/senior-sendoff with bots, "Jump to part", bot skill, speed, lag, offline toggles (a bot steers its senior all the way; it never passes), an "Untimed" checkbox (on by default), and in the maze "🧭 Skip to the arrow helper" (moves the clock to `hintAfterMs` after the current senior started).
 
 ## Owner TODOs
-- Aidan's college: add `{ name: 'Aidan', college: '...' }` to `content.maze.seniors` (see the TODO there). The maze places one college per senior automatically.
 - Tune `maze` (size, fog, speed, `hintAfterMs`, `hintFollowsPath`) and `revealAfterMs` after a playtest.

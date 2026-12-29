@@ -89,9 +89,11 @@ export const content = {
     notBetter: 'Your best here stays',
     goal: 'Goal',
     passedTitle: 'You passed! 🎉',
-    passedHelp: 'Help your teammates by talking it through (no peeking at phones 😉).',
+    passedHelp: 'Watch your teammates below and help by talking it through.',
     outTitle: 'No more tries',
-    outHelp: "You gave it everything! Cheer your teammates on.",
+    outHelp: "You gave it everything! Watch your teammates below and cheer them on.",
+    watching: '👀 Watching', // when you are done: a teammate's question, live
+    notTyped: 'Nothing typed yet…',
     waitingFor: 'Your team',
     everyoneDone: 'Everyone is done! 🦃',
     timeUp: "Time's up!",

@@ -69,9 +69,9 @@ export function startBot(o: {
   function uncovered(v: Kitchen): RecipeId[] {
     const need = [...v.orders].sort((a, b) => a.until - b.until).map((x) => x.recipe);
     const have: RecipeId[] = [];
-    for (const p of Object.values(v.pots)) { const r = recipeOf(p); if (r && potStage(v.cfg, p, v.t).stage !== 'spoiled') have.push(r); }
+    for (const p of Object.values(v.pots)) { const r = recipeOf(p); if (r) have.push(r); }
     for (const it of [...Object.values(v.tiles), ...Object.values(v.held)]) {
-      if (it.k === 'dish' && !it.spoiled) { const r = recipeOf(it); if (r) have.push(r); }
+      if (it.k === 'dish') { const r = recipeOf(it); if (r) have.push(r); }
     }
     for (const r of have) { const i = need.indexOf(r); if (i >= 0) need.splice(i, 1); }
     return need;
@@ -102,7 +102,7 @@ export function startBot(o: {
       if (H.id !== lastHeldId) { lastHeldId = H.id; heldSince = now; }
       const stuck = now - heldSince > 20_000;
       if (H.k === 'dish') {
-        if (H.spoiled || !recipeOf(H) || stuck || lastHint?.hint === 'notOrdered') return G(nearest(tilesOf('X')));
+        if (!recipeOf(H) || stuck || lastHint?.hint === 'notOrdered') return G(nearest(tilesOf('X')));
         return G(nearest(tilesOf('O')));
       }
       if (H.k === 'dirty') return G(nearest(freeOf(v, 'W')) ?? nearest(counters()));

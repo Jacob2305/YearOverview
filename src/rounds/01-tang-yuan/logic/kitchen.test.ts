@@ -130,7 +130,6 @@ describe('recipes from crate to served (knead → mash → filling → cooker �
     refused(s, grab('A', P1), t + c.cookMs, 'needPlate'); // empty hands can't take it out
     s = ok(s, grab('B', P1), t + c.cookMs); // plate in hand: take it out
     expect(s.held.B).toMatchObject({ k: 'dish' });
-    expect(s.held.B.spoiled).toBeFalsy();
     expect(s.pots[P1]).toBeUndefined();
     const before = s.points;
     s = ok(s, grab('B', O), t + c.cookMs + 100);
@@ -184,7 +183,6 @@ describe('invalid actions do nothing', () => {
   const sesFood: Item = { id: 'x6', k: 'dough', done: true, sesame: true };
   const beanFood: Item = { id: 'x7', k: 'dough', done: true, bean: true };
   const dish: Item = { id: 'x8', k: 'dish', sesame: true };
-  const burnt: Item = { id: 'x9', k: 'dish', bean: true, spoiled: true };
   const plain: Item = { id: 'x10', k: 'dish' };
   const plate: Item = { id: 'x11', k: 'plate' };
   const dirty: Item = { id: 'x12', k: 'dirty' };
@@ -247,13 +245,11 @@ describe('invalid actions do nothing', () => {
     ['take out with empty hands', setup(undefined, undefined, undefined, readyPot), grab('A', P1), 'needPlate'],
     ['take out holding sesame', setup(ses, undefined, undefined, readyPot), grab('A', P1), 'needPlate'],
     ['take out holding a dish', setup(dish, undefined, undefined, readyPot), grab('A', P1), 'needPlate'],
-    ['take out burnt with empty hands', setup(undefined, undefined, undefined, (s) => { s.pots[P1] = { bean: true, sesame: false, at: -c.cookMs - c.readyMs }; }), grab('A', P1), 'needPlate'],
     // Window.
     ['uncooked food to the window', setup(sesFood), grab('A', O), 'cookFirst'],
     ['nothing to serve', setup(), grab('A', O), 'serveHere'],
     ['dough to the window', setup(raw), grab('A', O), 'serveHere'],
     ['empty plate to the window', setup(plate), grab('A', O), 'serveHere'],
-    ['burnt dish to the window', setup(burnt), grab('A', O), 'spoiledServe'],
     ['plain dish to the window', setup(plain), grab('A', O), 'plainServe'],
     // Elsewhere.
     ['put on the floor', setup(sesFood), grab('A', FLOOR), 'cantPutHere'],
@@ -401,7 +397,8 @@ describe('cooking timing', () => {
     expect(potStage(s.cfg, pot, 1000 + c.cookMs - 1).stage).toBe('cooking');
     expect(potStage(s.cfg, pot, 1000 + c.cookMs).stage).toBe('ready');
     expect(potStage(s.cfg, pot, 1000 + c.cookMs + c.readyMs - 1).stage).toBe('ready');
-    expect(potStage(s.cfg, pot, 1000 + c.cookMs + c.readyMs).stage).toBe('spoiled');
+    expect(settle(s, 1000 + c.cookMs + c.readyMs - 1).pots[P1]).toBeDefined();
+    expect(settle(s, 1000 + c.cookMs + c.readyMs).pots[P1]).toBeUndefined(); // burnt: thrown away
   });
   it('a long gap with no actions: settle at once = settle in small steps', () => {
     const s = withPot();
@@ -412,25 +409,28 @@ describe('cooking timing', () => {
     steps = settle(steps, end);
     expect(steps).toEqual(once);
     expect(settle(once, end)).toBe(once); // settling again changes nothing
-    expect(potStage(once.cfg, once.pots[P1], once.t).stage).toBe('spoiled');
+    expect(once.pots[P1]).toBeUndefined();
     // Orders kept coming and running out while nobody touched anything.
     expect(once.missed).toBeGreaterThan(0);
     expect(once.orders.length).toBeGreaterThan(0);
     expect(once.orders.length).toBeLessThanOrEqual(c.orders.maxOpen);
   });
-  it('burnt food: take it out with a plate, it cannot be served, trash it (keep the plate), the cooker is free', () => {
+  it('burnt food is trashed by itself: the cooker is free and works again, no plate or points lost', () => {
     let s = mk();
     s.orders = [{ id: 0, recipe: 'bean', at: 0, until: 999_999 }];
     s.pots[P1] = { bean: true, sesame: false, at: 0 };
     const t = c.cookMs + c.readyMs + 10;
-    refused(s, grab('A', P1), t, 'needPlate');
-    s = ok(s, grab('A', L), t);
-    s = ok(s, grab('A', P1), t + 10);
-    expect(s.held.A).toMatchObject({ k: 'dish', spoiled: true });
+    s = settle(s, t);
     expect(s.pots[P1]).toBeUndefined();
-    refused(s, grab('A', O), t + 20, 'spoiledServe');
-    s = ok(s, grab('A', X), t + 30);
-    expect(s.held.A).toMatchObject({ k: 'plate' });
+    expect(s.log.filter((e) => e.kind === 'burnt')).toEqual([expect.objectContaining({ tile: P1, pts: 0 })]); // once
+    expect(s.points).toBe(0);
+    expect(totalPlates(s)).toBe(c.plates);
+    refused(s, grab('A', P1), t + 1, 'potEmpty');
+    s.held.A = { id: 'x1', k: 'dough', done: true, bean: true };
+    s = ok(s, grab('A', P1), t + 10); // the same cooker cooks the next one
+    s = ok(s, grab('A', L), t + 20);
+    s = ok(s, grab('A', P1), t + 10 + c.cookMs);
+    expect(s.held.A).toMatchObject({ k: 'dish', bean: true });
   });
   it('mashing pauses and resumes like kneading', () => {
     let s = mk();
@@ -447,7 +447,7 @@ describe('cooking timing', () => {
     let s = mk();
     s.pots[P1] = { bean: true, sesame: false, at: 1000 };
     s = ok(s, { type: 'devSpoil' }, 2000);
-    expect(potStage(s.cfg, s.pots[P1], 2000).stage).toBe('spoiled');
+    expect(settle(s, 2001).pots[P1]).toBeUndefined();
   });
 });
 
@@ -796,11 +796,9 @@ describe('practice kitchen guide: steps always go knead → filling → cook →
     });
   }
 
-  it('a wrong filling or a burnt bowl points at the trash', () => {
+  it('a wrong or missing filling points at the trash', () => {
     const s = createKitchen({ content: pc, seed: 'p', players: 1, kitchenMs: 600_000, plan: 'ssss' });
     s.held.me = { id: 'x', k: 'dough', done: true, bean: true };
-    expect(nextStep(s, 'me', 'sesame')).toMatchObject({ step: 'trash', tile: P.X });
-    s.held.me = { id: 'x', k: 'dish', sesame: true, spoiled: true };
     expect(nextStep(s, 'me', 'sesame')).toMatchObject({ step: 'trash', tile: P.X });
     s.held.me = { id: 'x', k: 'dish' }; // plain
     expect(nextStep(s, 'me', 'sesame')).toMatchObject({ step: 'trash', tile: P.X });

@@ -59,7 +59,7 @@ export function nextStep(s: Kitchen, me: string, recipe: RecipeId): Guide {
     return s.dirty > 0 ? g('takeDirty', first('R')) : g('waitDirty', first('R'));
   }
   if (H) {
-    if (H.k === 'dish') return H.spoiled || wrong(H) || (!H.bean && !H.sesame) ? g('trash', first('X')) : g('serve', first('O'));
+    if (H.k === 'dish') return wrong(H) || (!H.bean && !H.sesame) ? g('trash', first('X')) : g('serve', first('O'));
     if (H.k === 'plate') {
       if (!potKey) return g('plateBack', first('L'));
       return potStage(s.cfg, s.pots[potKey], s.t).stage === 'cooking' ? g('wait', potKey) : g('takeOut', potKey);
